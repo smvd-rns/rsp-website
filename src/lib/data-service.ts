@@ -342,7 +342,7 @@ export async function getCategoryPageDataFromDb(
     });
   }
 
-  // Fetch parent categories for breadcrumb hierarchy
+  // Fetch parent categories for breadcrumb hierarchy and image inheritance
   const parentIds = (catResult.rows[0].path || '')
     .split('.')
     .filter(Boolean)
@@ -350,12 +350,46 @@ export async function getCategoryPageDataFromDb(
   let parentCategories: any[] = [];
   if (parentIds.length > 0) {
     const pRes = await pool.query(
-      `SELECT id, name, url_path FROM rsp.categories WHERE id = ANY($1)`,
+      `SELECT id, name, url_path, image_url, img FROM rsp.categories WHERE id = ANY($1)`,
       [parentIds],
     );
     const pMap = new Map(pRes.rows.map((r: any) => [Number(r.id), r]));
     parentCategories = parentIds.map((id) => pMap.get(id)).filter(Boolean);
   }
+
+  const isDefaultImage = (url?: string | null) =>
+    !url ||
+    url === '/rsp.webp' ||
+    url.includes('1uSfBfVRfVqNdhDJteMuOSYbVdYWEAUUZ');
+
+  // If current category has no custom image, fall back to nearest parent category artwork
+  if (isDefaultImage(category.image_url)) {
+    for (let i = parentCategories.length - 1; i >= 0; i--) {
+      const p = parentCategories[i];
+      const pUrl = p?.image_url ? String(p.image_url).trim() : '';
+      if (!isDefaultImage(pUrl)) {
+        category.image_url = pUrl;
+        if (p.img) category.img = Number(p.img);
+        break;
+      }
+    }
+  }
+
+  // Resolve subcategories: if a subcategory has no custom image, fall back to parent category artwork
+  const subcategories = subRes.rows
+    .map((row: any) => {
+      const sub = mapCategoryRow(row);
+      if (isDefaultImage(sub.image_url)) {
+        if (!isDefaultImage(category.image_url)) {
+          sub.image_url = category.image_url;
+          if (!sub.img && category.img) {
+            sub.img = category.img;
+          }
+        }
+      }
+      return sub;
+    })
+    .sort(naturalSortByName());
 
   const breadcrumbs = [
     ...parentCategories.map((p: any) => ({
@@ -370,7 +404,7 @@ export async function getCategoryPageDataFromDb(
 
   return {
     category,
-    subcategories: subRes.rows.map(mapCategoryRow).sort(naturalSortByName()),
+    subcategories,
     recordings: recRes.rows.map((row: any) => mapRecordingRow(row, materialsMap)).sort(naturalSortByName()),
     breadcrumbs,
   };

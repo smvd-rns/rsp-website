@@ -47,7 +47,7 @@ export default function EditRecordingPage({
   const searchParams = useSearchParams();
   const returnTo = searchParams.get("returnTo") || "/admin/content";
   const queryClient = useQueryClient();
-  const { data: categories } = useCategories();
+  const { data: categories } = useCategories({ forceAdmin: true });
   const { speakers, languages, contentTypes, venues, events } =
     useDictionaries();
 
@@ -86,8 +86,8 @@ export default function EditRecordingPage({
       [field]:
         typeof value === "function"
           ? (value as (prev: RecordingFormState[K]) => RecordingFormState[K])(
-              prev[field],
-            )
+            prev[field],
+          )
           : value,
     }));
   };
@@ -161,13 +161,13 @@ export default function EditRecordingPage({
         selectedType: recording.type_id ? String(recording.type_id) : "",
         audios: audioId
           ? [
-              {
-                id: audioId,
-                fileName: recording.name,
-                mimeType: "audio/mpeg",
-                deleted: false,
-              },
-            ]
+            {
+              id: audioId,
+              fileName: recording.name,
+              mimeType: "audio/mpeg",
+              deleted: false,
+            },
+          ]
           : [],
         materials: (
           (recording.materials ||
@@ -693,6 +693,7 @@ export default function EditRecordingPage({
 
       <RecordingForm
         mode="edit"
+        categories={categories}
         formState={form}
         onChangeField={updateField}
         onSubmit={handleSubmit}
