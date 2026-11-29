@@ -133,7 +133,7 @@ export const CategoryEditForm = ({
 }: CategoryEditFormProps) => {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const { data: categories } = useCategories();
+  const { data: categories } = useCategories({ forceAdmin: true });
   const { data: roles } = useRoles();
   const { data: allImages = [] } = useImages();
   const [selectedRoles, setSelectedRoles] = useState<number[]>(initialRoles);
@@ -170,8 +170,8 @@ export const CategoryEditForm = ({
 
   const filteredSubcategories = subcategoryQuery.trim()
     ? subcategories.filter((c) =>
-        c.name.toLowerCase().includes(subcategoryQuery.toLowerCase().trim()),
-      )
+      c.name.toLowerCase().includes(subcategoryQuery.toLowerCase().trim()),
+    )
     : subcategories;
 
   const handleParentChange = useCallback((parent?: Category) => {
@@ -364,9 +364,9 @@ export const CategoryEditForm = ({
 
             const newPath = selectedParent
               ? `${selectedParent.path as string}.${selectedParent.id}`.replace(
-                  /^\./,
-                  "",
-                )
+                /^\./,
+                "",
+              )
               : "";
             existing.path = newPath;
 
@@ -544,7 +544,7 @@ export const CategoryEditForm = ({
                     {stagedImageFile
                       ? stagedDescription || stagedImageFile.name
                       : currentLibraryImage?.description ||
-                        "Current active banner artwork"}
+                      "Current active banner artwork"}
                   </span>
                 </div>
               </div>
@@ -813,11 +813,10 @@ export const CategoryEditForm = ({
                   <label
                     key={role.id}
                     htmlFor={`edit-role-${role.id}`}
-                    className={`relative flex items-center gap-3 p-3.5 rounded-2xl border transition-all cursor-pointer select-none group shadow-2xs ${
-                      isChecked
+                    className={`relative flex items-center gap-3 p-3.5 rounded-2xl border transition-all cursor-pointer select-none group shadow-2xs ${isChecked
                         ? `${style.activeBorder} shadow-sm scale-[1.01]`
                         : "border-border/80 bg-muted/20 hover:bg-muted/40 hover:border-border"
-                    } ${isDisabled ? "opacity-40 cursor-not-allowed pointer-events-none" : ""}`}
+                      } ${isDisabled ? "opacity-40 cursor-not-allowed pointer-events-none" : ""}`}
                   >
                     <Checkbox
                       id={`edit-role-${role.id}`}
@@ -910,7 +909,7 @@ export const CategoryEditForm = ({
                 } catch (err: unknown) {
                   toast.error(
                     (err as { message?: string }).message ||
-                      "Failed to restore category",
+                    "Failed to restore category",
                     { id: toastId },
                   );
                 } finally {

@@ -137,7 +137,7 @@ export const RecordingForm = ({
   events,
 }: RecordingFormProps) => {
   const queryClient = useQueryClient();
-  const catsData = useCategories();
+  const catsData = useCategories({ forceAdmin: true });
   const dictsData = useDictionaries();
 
   const activeCategories = categories ?? catsData.data ?? [];

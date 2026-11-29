@@ -7,6 +7,10 @@ vi.mock("@/lib/idb", () => ({
     }),
 }));
 
+vi.mock("@/components/providers", () => ({
+  useSession: () => ({ session: null }),
+}));
+
 vi.mock("@tanstack/react-query", () => ({
   useQuery: ({ queryFn }: any) => ({
     data: queryFn ? queryFn() : undefined,
@@ -16,7 +20,7 @@ vi.mock("@tanstack/react-query", () => ({
 import { useCategories } from "./use-categories";
 
 describe.concurrent("use-categories suite", () => {
-  it.concurrent("useCategories fetches all categories", async () => {
+  it.concurrent("useCategories fetches all categories from IDB", async () => {
     const res = useCategories();
     const data = await res.data;
     expect(data?.length).toBe(1);

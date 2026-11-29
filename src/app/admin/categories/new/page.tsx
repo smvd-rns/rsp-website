@@ -115,7 +115,9 @@ const NewCategoryPage = () => {
     ? pathToUrlPath(preselectedPath)
     : null;
   const queryClient = useQueryClient();
-  const { data: categories, isLoading: isLoadingCats } = useCategories();
+  const { data: categories, isLoading: isLoadingCats } = useCategories({
+    forceAdmin: true,
+  });
   const { data: roles } = useRoles();
   const { data: allImages = [] } = useImages();
   const [selectedRoles, setSelectedRoles] = useState<number[]>([ADMIN_ROLE_ID]);

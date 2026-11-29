@@ -38,7 +38,9 @@ export default function NewRecordingPage() {
   const searchParams = useSearchParams();
   const rawP = searchParams.get("p");
   const preselectedPath = rawP ? pathToUrlPath(rawP) : null;
-  const { data: categories, isLoading: isLoadingCats } = useCategories();
+  const { data: categories, isLoading: isLoadingCats } = useCategories({
+    forceAdmin: true,
+  });
   const {
     speakers,
     languages,

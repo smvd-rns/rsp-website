@@ -1,4 +1,5 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { getAuthenticatedRoleId } from "@/app/api/sync/auth";
 import { getSessionFromRequest } from "@/lib/auth-server";
 import pool, { query } from "@/lib/db";
 import { revalidateUrlPaths } from "@/lib/revalidate";
@@ -9,8 +10,14 @@ import type { Category } from "@/types";
 export async function GET(request: NextRequest) {
   try {
     const session = await getSessionFromRequest(request);
-    const role = Number(session?.role || 0);
+    let role = Number(session?.role || 0);
     if (!session || (role !== 1 && role !== 8)) {
+      const { roleId } = await getAuthenticatedRoleId(request);
+      if (roleId === 1 || roleId === 8) {
+        role = roleId;
+      }
+    }
+    if (role !== 1 && role !== 8) {
       return NextResponse.json(
         { error: "Unauthorized: Admin access required" },
         { status: 403 },
@@ -23,25 +30,31 @@ export async function GET(request: NextRequest) {
        ORDER BY orderind ASC NULLS LAST, id ASC;`,
     );
 
-    const categories = res.rows.map((r: Record<string, unknown>) => ({
-      id: Number(r.id),
-      name: String(r.name || ""),
-      img: r.img ? Number(r.img) : null,
-      img_id: r.img ? Number(r.img) : null,
-      image_url: (r.image_url as string) || null,
-      path: String(r.path || ""),
-      url_path: String(r.url_path || ""),
-      parent_id:
+    const categories = res.rows.map((r: Record<string, unknown>) => {
+      const pid =
         r.parentid !== null && r.parentid !== undefined
           ? Number(r.parentid)
-          : null,
-      order_ind: Number(r.orderind ?? 0),
-      allowed_roles: Array.isArray(r.allowed_roles)
-        ? (r.allowed_roles as (number | string)[]).map(Number)
-        : [],
-      gdriveid: (r.gdriveid as string) || null,
-      videogdriveid: (r.videogdriveid as string) || null,
-    }));
+          : null;
+      const order = Number(r.orderind ?? 0);
+      return {
+        id: Number(r.id),
+        name: String(r.name || ""),
+        img: r.img ? Number(r.img) : null,
+        img_id: r.img ? Number(r.img) : null,
+        image_url: (r.image_url as string) || null,
+        path: String(r.path || ""),
+        url_path: String(r.url_path || ""),
+        parent_id: pid,
+        parentid: pid,
+        order_ind: order,
+        orderind: order,
+        allowed_roles: Array.isArray(r.allowed_roles)
+          ? (r.allowed_roles as (number | string)[]).map(Number)
+          : [],
+        gdriveid: (r.gdriveid as string) || null,
+        videogdriveid: (r.videogdriveid as string) || null,
+      };
+    });
 
     return NextResponse.json(
       { categories },
