@@ -40,6 +40,7 @@ export const ImageCard = ({
             alt={description}
             className="h-full w-full object-cover transition-transform group-hover:scale-105"
             loading="lazy"
+            referrerPolicy="no-referrer"
           />
         </picture>
         {isSelected && (

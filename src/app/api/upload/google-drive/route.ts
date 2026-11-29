@@ -277,9 +277,14 @@ export async function POST(request: NextRequest) {
     const description = (formData.get("description") as string) || file.name;
     let targetFolderId = formData.get("folderId") as string;
 
+    const isImage =
+      action === "upload-image" ||
+      file.type?.startsWith("image/") ||
+      /\.(webp|png|jpe?g|gif|avif)$/i.test(file.name);
+
     // Default folder resolution based on file type
     if (!targetFolderId) {
-      if (file.type?.startsWith("image/")) {
+      if (isImage) {
         targetFolderId = await getOrCreateImagesFolder();
       } else {
         targetFolderId = await getOrCreateAudioRootFolder();
@@ -291,7 +296,7 @@ export async function POST(request: NextRequest) {
 
     // Sanitize filename
     const customFileName = formData.get("customFileName") as string;
-    const ext = file.name.split(".").pop()?.toLowerCase() || "bin";
+    const ext = file.name.split(".").pop()?.toLowerCase() || (isImage ? "webp" : "bin");
     const baseName =
       file.name
         .substring(0, file.name.lastIndexOf(".") || file.name.length)
@@ -299,16 +304,18 @@ export async function POST(request: NextRequest) {
         .substring(0, 50) || "upload";
     const safeFileName = customFileName || `${baseName}_${Date.now()}.${ext}`;
 
+    const mimeType = isImage && !file.type ? "image/webp" : (file.type || "application/octet-stream");
+
     const uploadResult = await uploadToDrive(
       buffer,
       safeFileName,
-      file.type || "application/octet-stream",
+      mimeType,
       targetFolderId,
     );
 
-    // If uploading an image, optionally insert into rsp.images table
+    // If uploading an image, insert into rsp.images table
     let dbImageId: number | null = null;
-    if (file.type?.startsWith("image/")) {
+    if (isImage) {
       try {
         const insertRes = await query(
           `INSERT INTO rsp.images (id, description, gdrive_id, url)
@@ -320,10 +327,11 @@ export async function POST(request: NextRequest) {
           dbImageId = Number(insertRes.rows[0].id);
         }
       } catch (dbErr: any) {
-        console.warn(
-          "[google-drive] DB insert warning (continuing):",
+        console.error(
+          "[google-drive] DB insert error:",
           dbErr.message,
         );
+        throw new Error(`Image uploaded to Drive but failed to save in database: ${dbErr.message}`);
       }
     }
 

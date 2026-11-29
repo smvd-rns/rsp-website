@@ -38,7 +38,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { ADMIN_ROLE_ID, QUERY_KEY, STORE } from "@/constants";
 import { useCategories } from "@/hooks/use-categories";
-import { useImages } from "@/hooks/use-images";
+import { IMAGES_QUERY_KEY, useImages } from "@/hooks/use-images";
 import { useRoles } from "@/hooks/use-roles";
 import { getDB } from "@/lib/idb";
 import { getImageUrl } from "@/lib/image-utils";
@@ -322,6 +322,7 @@ const NewCategoryPage = () => {
         queryKey: [QUERY_KEY.ALL_CATEGORIES],
       });
       queryClient.invalidateQueries({ queryKey: [STORE.CATEGORIES] });
+      queryClient.invalidateQueries({ queryKey: IMAGES_QUERY_KEY });
       triggerSync([STORE.CATEGORIES]);
 
       router.push(targetPath);
@@ -423,6 +424,7 @@ const NewCategoryPage = () => {
                         currentLibraryImage?.description ||
                         "Selected Banner from Library"
                       }
+                      referrerPolicy="no-referrer"
                       className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                       onError={(e) => {
                         if (!e.currentTarget.src.endsWith("/rsp.webp")) {

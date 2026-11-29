@@ -25,6 +25,15 @@ vi.mock("@/lib/supabase-browser", () => ({
     }),
   }),
 }));
+vi.mock("@/components/providers", () => ({
+  useSession: () => ({ session: null }),
+}));
+vi.mock("@tanstack/react-query", () => ({
+  useQueryClient: () => ({ invalidateQueries: vi.fn() }),
+}));
+vi.mock("@/components/admin/category-edit-dialog", () => ({
+  CategoryEditDialog: () => null,
+}));
 vi.mock("@/lib/idb", () => ({ getDB: () => Promise.resolve(null) }));
 
 vi.mock("react", async () => {

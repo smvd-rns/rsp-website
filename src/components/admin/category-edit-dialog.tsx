@@ -1,8 +1,10 @@
 "use client";
 
-import { Folder } from "lucide-react";
+import { ArrowLeft, Folder } from "lucide-react";
+import { useEffect, useState } from "react";
 import { CategoryEditForm } from "@/components/admin/category-edit-form";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import {
   Dialog,
   DialogContent,
@@ -21,15 +23,43 @@ interface CategoryEditDialogProps {
 }
 
 export const CategoryEditDialog = ({
-  category,
+  category: initialCategory,
   open,
   onOpenChange,
   onSuccess,
 }: CategoryEditDialogProps) => {
-  if (!category) return null;
+  const [currentCategory, setCurrentCategory] = useState<Category | null>(
+    initialCategory,
+  );
+  const [history, setHistory] = useState<Category[]>([]);
 
-  const initialRoles = category.allowed_roles || [];
-  const cleanPath = categoryPath(category.url_path as string);
+  // Reset to initial category whenever dialog opens or initialCategory changes
+  useEffect(() => {
+    if (initialCategory) {
+      setCurrentCategory(initialCategory);
+      setHistory([]);
+    }
+  }, [initialCategory, open]);
+
+  if (!currentCategory) return null;
+
+  const handleSelectSubcategory = (subcat: Category) => {
+    setHistory((prev) => [...prev, currentCategory]);
+    setCurrentCategory(subcat);
+  };
+
+  const handleBackToParent = () => {
+    if (history.length > 0) {
+      const prev = history[history.length - 1];
+      setHistory((h) => h.slice(0, -1));
+      if (prev) {
+        setCurrentCategory(prev);
+      }
+    }
+  };
+
+  const initialRoles = currentCategory.allowed_roles || [];
+  const cleanPath = categoryPath(currentCategory.url_path as string);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -42,13 +72,30 @@ export const CategoryEditDialog = ({
           <div className="absolute top-0 right-0 -mt-6 -mr-6 w-32 h-32 rounded-full bg-amber-500/10 blur-2xl pointer-events-none" />
 
           <DialogHeader className="flex flex-col gap-2.5">
+            {history.length > 0 && (
+              <div>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleBackToParent}
+                  className="gap-1.5 text-xs font-semibold text-amber-800 dark:text-amber-200 hover:bg-amber-500/15 px-2.5 py-1 h-auto rounded-lg -ml-1 cursor-pointer"
+                >
+                  <ArrowLeft className="w-3.5 h-3.5" />
+                  <span>
+                    Back to &ldquo;{history[history.length - 1]?.name}&rdquo;
+                  </span>
+                </Button>
+              </div>
+            )}
+
             <div className="flex items-center gap-2 flex-wrap">
               <Badge
                 variant="outline"
                 className="bg-amber-500/15 text-amber-800 dark:text-amber-200 border-amber-500/30 text-xs font-semibold px-2.5 py-0.5 rounded-full"
               >
                 <Folder className="w-3 h-3 mr-1 text-amber-600 dark:text-amber-400" />
-                Category #{category.id}
+                Category #{currentCategory.id}
               </Badge>
               {cleanPath && (
                 <Badge
@@ -63,7 +110,7 @@ export const CategoryEditDialog = ({
             <DialogTitle className="text-xl sm:text-2xl font-bold font-heading text-foreground flex items-center gap-2 flex-wrap">
               <span>Edit Category</span>
               <span className="text-primary font-semibold">
-                &ldquo;{category.name}&rdquo;
+                &ldquo;{currentCategory.name}&rdquo;
               </span>
             </DialogTitle>
 
@@ -78,8 +125,10 @@ export const CategoryEditDialog = ({
         {/* Modal Body with Form */}
         <div className="p-5 sm:p-7">
           <CategoryEditForm
-            category={category}
+            key={currentCategory.id}
+            category={currentCategory}
             initialRoles={initialRoles}
+            onEditSubcategory={handleSelectSubcategory}
             onSuccess={() => {
               onSuccess?.();
               onOpenChange(false);

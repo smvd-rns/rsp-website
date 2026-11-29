@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { Area, Point } from "react-easy-crop";
+import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -12,6 +13,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { Tabs } from "@/components/ui/tabs";
+import { IMAGES_QUERY_KEY } from "@/hooks/use-images";
 import { getCroppedImg } from "@/lib/image-utils";
 import { toast } from "@/lib/toast";
 import { cleanFilenameToTitle } from "@/lib/utils";
@@ -90,10 +92,11 @@ export const ImageSelector = ({
     }
   };
 
+  const queryClient = useQueryClient();
+
   /**
-   * Stage the cropped image locally.
-   * Does NOT upload to Google Drive immediately!
-   * Staged file is passed to parent form and uploaded when user clicks Save Category.
+   * Crop and stage the image locally.
+   * It will be uploaded to Google Drive when the user creates/updates the category.
    */
   const handleUseCroppedImage = async () => {
     if (!imageSrc || !croppedAreaPixels || !selectedFile) return;
@@ -111,6 +114,7 @@ export const ImageSelector = ({
         selectedFile.name.replace(/\.[^/.]+$/, ".webp"),
         { type: "image/webp" },
       );
+
       const previewUrl = URL.createObjectURL(croppedBlob);
 
       setOpen(false);
@@ -120,14 +124,11 @@ export const ImageSelector = ({
         description: description || selectedFile.name,
       });
 
-      toast.success(
-        "Image selected! It will be uploaded to Google Drive when you save the category.",
-      );
       resetState();
     } catch (error) {
-      toast.error(
-        error instanceof Error ? error.message : "Failed to process image",
-      );
+      const errMsg =
+        error instanceof Error ? error.message : "Failed to process image";
+      toast.error(errMsg);
     } finally {
       setIsProcessing(false);
     }

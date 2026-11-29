@@ -4,15 +4,21 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   CheckCircle2,
   CloudUpload,
+  ExternalLink,
+  FolderOpen,
   FolderTree,
   Globe,
   Image as ImageIcon,
   Loader2,
   Lock,
+  Pencil,
+  Plus,
+  Search,
   Shield,
   Sparkles,
   Trash2,
 } from "lucide-react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import {
@@ -51,10 +57,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { QUERY_KEY, STORE } from "@/constants";
 import { useCategories } from "@/hooks/use-categories";
-import { useImages } from "@/hooks/use-images";
+import { IMAGES_QUERY_KEY, useImages } from "@/hooks/use-images";
 import { useRoles } from "@/hooks/use-roles";
 import { getDB, localDeleteCategory, localTrashCategory } from "@/lib/idb";
 import { getImageUrl } from "@/lib/image-utils";
+import { getCategoryImageUrl } from "@/lib/storage";
 import { toast } from "@/lib/toast";
 import { buildCategoryUrlPath, categoryPath } from "@/lib/utils";
 import type { Category } from "@/types";
@@ -114,6 +121,7 @@ interface CategoryEditFormProps {
   initialRoles?: number[];
   onSuccess?: () => void;
   onCancel?: () => void;
+  onEditSubcategory?: (subcategory: Category) => void;
 }
 
 export const CategoryEditForm = ({
@@ -121,6 +129,7 @@ export const CategoryEditForm = ({
   initialRoles = [],
   onSuccess,
   onCancel,
+  onEditSubcategory,
 }: CategoryEditFormProps) => {
   const queryClient = useQueryClient();
   const router = useRouter();
@@ -149,6 +158,21 @@ export const CategoryEditForm = ({
   const [selectedParent, setSelectedParent] = useState<Category>();
   const [name, setName] = useState(category.name);
   const [isInitialized, setIsInitialized] = useState(false);
+  const [subcategoryQuery, setSubcategoryQuery] = useState("");
+
+  const subcategories = (categories || []).filter(
+    (c) =>
+      Number(c.parentid ?? (c as any).parent_id) === Number(category.id) &&
+      c.id !== category.id &&
+      c.url_path !== "trash" &&
+      !String(c.url_path).startsWith("trash."),
+  );
+
+  const filteredSubcategories = subcategoryQuery.trim()
+    ? subcategories.filter((c) =>
+        c.name.toLowerCase().includes(subcategoryQuery.toLowerCase().trim()),
+      )
+    : subcategories;
 
   const handleParentChange = useCallback((parent?: Category) => {
     if (!parent) {
@@ -420,6 +444,7 @@ export const CategoryEditForm = ({
       }
 
       toast.success("Category updated successfully");
+      queryClient.invalidateQueries({ queryKey: IMAGES_QUERY_KEY });
       if (onSuccess) {
         onSuccess();
       } else {
@@ -486,6 +511,7 @@ export const CategoryEditForm = ({
                   <img
                     src={resolvedBannerUrl || "/rsp.webp"}
                     alt={currentLibraryImage?.description || "Category Banner"}
+                    referrerPolicy="no-referrer"
                     className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105"
                     onError={(e) => {
                       if (!e.currentTarget.src.endsWith("/rsp.webp")) {
@@ -612,6 +638,143 @@ export const CategoryEditForm = ({
               excludeId={category.id}
             />
           </div>
+        </CardContent>
+      </Card>
+
+      {/* ------------------------------------------------------------- */}
+      {/* 3. CARD: SUBCATEGORIES IN THIS CATEGORY                       */}
+      {/* ------------------------------------------------------------- */}
+      <Card className="border border-sky-500/25 hover:border-sky-500/40 rounded-3xl shadow-sm hover:shadow-md transition-all overflow-hidden bg-card">
+        <CardHeader className="border-b border-sky-500/15 bg-gradient-to-r from-sky-500/10 via-blue-500/5 to-transparent px-6 py-4.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-9 h-9 rounded-xl bg-sky-500/15 text-sky-600 dark:text-sky-400 flex items-center justify-center shrink-0 border border-sky-500/25 shadow-2xs">
+              <FolderOpen className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold tracking-tight text-foreground flex items-center gap-2">
+                <span>Subcategories</span>
+                <span className="text-xs px-2.5 py-0.5 rounded-full bg-sky-500/15 text-sky-700 dark:text-sky-300 font-semibold border border-sky-500/25">
+                  {subcategories.length}
+                </span>
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Branches and sub-folders directly inside &ldquo;{category.name}&rdquo;.
+              </CardDescription>
+            </div>
+          </div>
+
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            asChild
+            className="rounded-xl border-sky-500/35 text-sky-800 dark:text-sky-200 hover:bg-sky-500/10 gap-1.5 text-xs font-semibold self-start sm:self-center shrink-0 cursor-pointer shadow-2xs"
+          >
+            <Link
+              href={`/admin/categories/new?p=${category.path ? `${category.path}.${category.id}` : String(category.id)}`}
+              target="_blank"
+            >
+              <Plus className="w-3.5 h-3.5" />
+              <span>Add Subcategory</span>
+            </Link>
+          </Button>
+        </CardHeader>
+
+        <CardContent className="p-6 sm:p-7 space-y-4">
+          {subcategories.length > 5 && (
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
+              <Input
+                placeholder="Search subcategories..."
+                value={subcategoryQuery}
+                onChange={(e) => setSubcategoryQuery(e.target.value)}
+                className="pl-9 h-9 text-xs rounded-xl bg-muted/30 border-border/70"
+              />
+            </div>
+          )}
+
+          {subcategories.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-8 px-4 rounded-2xl border border-dashed border-border/80 bg-muted/15 text-center">
+              <FolderOpen className="w-8 h-8 text-muted-foreground/50 mb-2" />
+              <p className="text-xs font-semibold text-foreground">
+                No subcategories inside this category
+              </p>
+              <p className="text-[11px] text-muted-foreground mt-0.5">
+                Organize lectures into sub-folders under &ldquo;{category.name}&rdquo;.
+              </p>
+            </div>
+          ) : filteredSubcategories.length === 0 ? (
+            <div className="p-6 text-center text-xs text-muted-foreground">
+              No subcategories match &ldquo;{subcategoryQuery}&rdquo;
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+              {filteredSubcategories.map((subcat) => {
+                const subArtwork = getCategoryImageUrl(subcat);
+                const subCleanPath = categoryPath(subcat.url_path as string);
+                return (
+                  <div
+                    key={subcat.id}
+                    className="flex items-center justify-between gap-3 p-3 rounded-2xl border border-border/70 hover:border-sky-500/40 bg-muted/20 hover:bg-muted/40 transition-all group"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="relative w-12 h-8 rounded-lg overflow-hidden bg-muted border border-border/60 shrink-0">
+                        <img
+                          src={subArtwork || "/rsp.webp"}
+                          alt={subcat.name}
+                          referrerPolicy="no-referrer"
+                          className="w-full h-full object-cover"
+                        />
+                      </div>
+                      <div className="flex flex-col min-w-0">
+                        <span className="text-xs font-bold text-foreground truncate group-hover:text-primary transition-colors">
+                          {subcat.name}
+                        </span>
+                        <span className="text-[10px] text-muted-foreground font-mono truncate">
+                          /{subCleanPath}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          if (onEditSubcategory) {
+                            onEditSubcategory(subcat);
+                          } else {
+                            window.open(
+                              `/admin/content/${subCleanPath}`,
+                              "_blank",
+                            );
+                          }
+                        }}
+                        className="h-8 px-2.5 gap-1.5 rounded-lg text-xs font-semibold border-sky-500/35 hover:border-sky-500 text-sky-800 dark:text-sky-200 hover:bg-sky-500/10 cursor-pointer shadow-2xs"
+                        title={`Edit "${subcat.name}"`}
+                      >
+                        <Pencil className="w-3 h-3" />
+                        <span>Edit</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        size="icon"
+                        variant="ghost"
+                        asChild
+                        className="h-8 w-8 rounded-lg text-muted-foreground hover:text-foreground cursor-pointer"
+                        title={`View "${subcat.name}"`}
+                      >
+                        <Link href={`/${subCleanPath}`} target="_blank">
+                          <ExternalLink className="w-3.5 h-3.5" />
+                        </Link>
+                      </Button>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </CardContent>
       </Card>
 

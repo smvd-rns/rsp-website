@@ -188,6 +188,7 @@ export default function CategoryPage({
                     src={bannerUrl || "/rsp.webp"}
                     alt={category.name}
                     className="w-full h-full object-cover"
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                       if (!e.currentTarget.src.endsWith("/rsp.webp")) {
                         e.currentTarget.src = "/rsp.webp";

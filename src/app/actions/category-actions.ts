@@ -426,7 +426,15 @@ export const restoreCategory = async (id: number) => {
   const category = res.rows[0];
 
   if (category?.url_path) {
-    revalidateCategoryAndParent(category.url_path as string);
+    let restoredUrlPath = String(category.url_path);
+    if (restoredUrlPath.startsWith("trash.")) {
+      restoredUrlPath = restoredUrlPath.replace(/^trash\./, "");
+    }
+    await query(
+      "UPDATE rsp.categories SET parentid = NULL, path = '', url_path = $1 WHERE id = $2;",
+      [restoredUrlPath, id],
+    );
+    revalidateCategoryAndParent(restoredUrlPath);
   }
 };
 

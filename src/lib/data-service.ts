@@ -31,11 +31,8 @@ export interface DbRecording {
 }
 
 const mapCategoryRow = (row: any): Category => {
-  const fallbackDriveUrl = 'https://lh3.googleusercontent.com/d/1uSfBfVRfVqNdhDJteMuOSYbVdYWEAUUZ=s1600';
   const rawImg = row.image_url ? String(row.image_url).trim() : '';
-  const resolvedImg = (rawImg && rawImg !== '/rsp.webp' && !rawImg.startsWith('/category-images/'))
-    ? rawImg
-    : fallbackDriveUrl;
+  const resolvedImg = (rawImg && rawImg !== '/rsp.webp') ? rawImg : '';
   const safeUrlPath = row.url_path || (row.path || row.name || '').toString()
     .split('/')
     .map((seg: string) =>

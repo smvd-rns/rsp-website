@@ -1,6 +1,7 @@
 "use client";
 
-import { FolderOpen } from "lucide-react";
+import { FolderOpen, Pencil } from "lucide-react";
+import { useState } from "react";
 import { redirect, usePathname } from "next/navigation";
 import { CategoryList } from "@/components/category-list";
 import { FeaturedSection } from "@/components/featured-section";
@@ -8,6 +9,11 @@ import { GuidanceSpotlight } from "@/components/guidance-spotlight";
 import { Loading } from "@/components/loading";
 import { NotFoundState } from "@/components/not-found-state";
 import { RecordingsSection } from "@/components/recordings-section";
+import { CategoryEditDialog } from "@/components/admin/category-edit-dialog";
+import { Button } from "@/components/ui/button";
+import { useSession } from "@/components/providers";
+import { ADMIN_ROLE_ID, QUERY_KEY } from "@/constants";
+import { useQueryClient } from "@tanstack/react-query";
 
 import {
   type CategoryPageData,
@@ -31,6 +37,21 @@ export const ClientShell = ({
 }: ClientShellProps) => {
   const pathname = usePathname();
   const slug = pathname.split("/").filter(Boolean);
+  const { session } = useSession();
+  const queryClient = useQueryClient();
+  const [editCategoryOpen, setEditCategoryOpen] = useState(false);
+
+  const userRole = Number(
+    session?.user?.app_metadata?.["role_id"] ??
+    session?.user?.user_metadata?.["role"] ??
+    0
+  );
+  const isAdmin =
+    userRole === ADMIN_ROLE_ID ||
+    userRole === 1 ||
+    userRole === 8 ||
+    session?.user?.user_metadata?.["role"] === "admin";
+
   const { data: clientData, isPending, error, refetch } = useCategoryPage(
     pathname,
     initialData,
@@ -157,13 +178,27 @@ export const ClientShell = ({
         <div className="absolute top-0 inset-x-0 h-1 bg-linear-to-r from-amber-500 via-orange-500 to-amber-600" />
         <CategoryBreadcrumbs category={category} breadcrumbs={data.breadcrumbs} />
 
-        <div className="flex flex-col gap-1 border-t border-border/60 pt-3">
-          <span className="text-xs font-bold text-primary tracking-wider uppercase">
-            Category
-          </span>
-          <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold font-heading tracking-tight">
-            {category.name}
-          </h1>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-t border-border/60 pt-3">
+          <div className="flex flex-col gap-1">
+            <span className="text-xs font-bold text-primary tracking-wider uppercase">
+              Category
+            </span>
+            <h1 className="text-2xl sm:text-3xl md:text-4xl font-bold font-heading tracking-tight">
+              {category.name}
+            </h1>
+          </div>
+          {isAdmin && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setEditCategoryOpen(true)}
+              className="gap-2 rounded-xl border-amber-500/35 hover:border-amber-500 hover:bg-amber-500/10 text-amber-900 dark:text-amber-200 self-start sm:self-center cursor-pointer shadow-xs font-semibold"
+            >
+              <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+              <span>Edit Category</span>
+            </Button>
+          )}
         </div>
       </div>
 
@@ -183,6 +218,19 @@ export const ClientShell = ({
         <section className="flex flex-col gap-4">
           <RecordingsSection {...{ recordings }} categoryName={category.name} />
         </section>
+      )}
+
+      {isAdmin && category && (
+        <CategoryEditDialog
+          category={category}
+          open={editCategoryOpen}
+          onOpenChange={setEditCategoryOpen}
+          onSuccess={() => {
+            refetch();
+            queryClient.invalidateQueries({ queryKey: [QUERY_KEY.CATEGORY_PAGE] });
+            queryClient.invalidateQueries({ queryKey: [QUERY_KEY.ALL_CATEGORIES] });
+          }}
+        />
       )}
     </div>
   );

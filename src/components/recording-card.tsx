@@ -11,12 +11,19 @@ import {
   Loader2,
   Music,
   Pause,
+  Pencil,
   Play,
+  Trash2,
 } from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { SiYoutube } from "react-icons/si";
 import { toast } from "sonner";
-import { STREAM_LIMIT_BYTES } from "@/constants";
+import { useQueryClient } from "@tanstack/react-query";
+import { ADMIN_ROLE_ID, QUERY_KEY, STREAM_LIMIT_BYTES } from "@/constants";
+import { useSession } from "@/components/providers";
+import { softDeleteRecording } from "@/app/actions/recording-actions";
 import { useAudioPlayback } from "@/hooks/use-audio";
 import { useBatchDownloader } from "@/hooks/use-batch-downloader";
 import { useCategories } from "@/hooks/use-categories";
@@ -82,6 +89,36 @@ export const RecordingCard = ({
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isLongPressRef = useRef(false);
   const { setYt } = useVideo();
+  const pathname = usePathname();
+  const { session } = useSession();
+  const queryClient = useQueryClient();
+
+  const userRole = Number(
+    session?.user?.app_metadata?.["role_id"] ??
+    session?.user?.user_metadata?.["role"] ??
+    0
+  );
+  const isAdmin =
+    userRole === ADMIN_ROLE_ID ||
+    userRole === 1 ||
+    userRole === 8 ||
+    session?.user?.user_metadata?.["role"] === "admin";
+
+  const handleTrashRecording = async (e: React.MouseEvent) => {
+    e.stopPropagation();
+    if (!window.confirm(`Move "${rec.name}" to Trash?`)) return;
+    const toastId = toast.loading("Moving recording to trash...");
+    try {
+      await softDeleteRecording(rec.id, rec.category_id || 0);
+      queryClient.invalidateQueries({ queryKey: [QUERY_KEY.CATEGORY_PAGE] });
+      toast.success("Recording moved to trash", { id: toastId });
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to delete recording",
+        { id: toastId },
+      );
+    }
+  };
 
   // Async dynamic cache checking on initial mount without thread block
   useEffect(() => {
@@ -347,6 +384,7 @@ export const RecordingCard = ({
             src={ytCover || fallbackCover}
             alt={rec.name}
             loading="lazy"
+            referrerPolicy="no-referrer"
             onError={(e) => {
               if (rec.yt_id && !e.currentTarget.src.includes("ytimg")) {
                 e.currentTarget.src = `https://i.ytimg.com/vi/${rec.yt_id}/mqdefault.jpg`;
@@ -558,6 +596,42 @@ export const RecordingCard = ({
                   <Link2 className="w-3.5 h-3.5 text-muted-foreground" />
                 )}
               </Button>
+
+              {isAdmin && (
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="font-medium text-xs cursor-pointer h-8 px-2 gap-1 rounded-lg border border-amber-500/40 hover:border-amber-500 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 shadow-xs shrink-0"
+                      title="Admin Actions"
+                    >
+                      <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                      <span className="hidden sm:inline">Admin</span>
+                      <ChevronDown className="w-3 h-3 opacity-70" />
+                    </Button>
+                  </DropdownMenuTrigger>
+                  <DropdownMenuContent align="end" className="w-44 p-1.5 rounded-xl z-50">
+                    <DropdownMenuItem asChild>
+                      <Link
+                        href={`/admin/recordings/${rec.id}/edit?returnTo=${encodeURIComponent(pathname)}`}
+                        className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium"
+                      >
+                        <Pencil className="w-3.5 h-3.5 text-primary" />
+                        <span>Edit Recording</span>
+                      </Link>
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={handleTrashRecording}
+                      className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium text-destructive focus:text-destructive"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                      <span>Move to Trash</span>
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              )}
             </div>
           </div>
         </div>
@@ -765,6 +839,42 @@ export const RecordingCard = ({
             {isCopied ? "Copied" : "Share"}
           </span>
         </Button>
+
+        {isAdmin && (
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="font-bold text-xs cursor-pointer border border-amber-500/40 hover:border-amber-500 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 shadow-xs gap-1.5"
+                title="Admin Actions"
+              >
+                <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                <span className="hidden md:flex">Admin</span>
+                <ChevronDown className="w-3 h-3 opacity-70" />
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="end" className="w-44 p-1.5 rounded-xl z-50">
+              <DropdownMenuItem asChild>
+                <Link
+                  href={`/admin/recordings/${rec.id}/edit?returnTo=${encodeURIComponent(pathname)}`}
+                  className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium"
+                >
+                  <Pencil className="w-3.5 h-3.5 text-primary" />
+                  <span>Edit Recording</span>
+                </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={handleTrashRecording}
+                className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium text-destructive focus:text-destructive"
+              >
+                <Trash2 className="w-3.5 h-3.5" />
+                <span>Move to Trash</span>
+              </DropdownMenuItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
       </div>
     </div>
   );
