@@ -221,6 +221,36 @@ export async function GET(req: NextRequest) {
       // Non-critical
     }
 
+    // 8. Real-time Live Active Users (last 5 min & 15 min)
+    let liveStats = {
+      liveHumans5m: 0,
+      liveBots5m: 0,
+      liveHumans15m: 0,
+      liveBots15m: 0,
+    };
+    try {
+      const liveRes = await pool.query(`
+        SELECT 
+          COUNT(DISTINCT visitor_id) FILTER (WHERE is_bot = false AND created_at >= NOW() - INTERVAL '5 minutes') AS live_humans_5m,
+          COUNT(DISTINCT visitor_id) FILTER (WHERE is_bot = true AND created_at >= NOW() - INTERVAL '5 minutes') AS live_bots_5m,
+          COUNT(DISTINCT visitor_id) FILTER (WHERE is_bot = false AND created_at >= NOW() - INTERVAL '15 minutes') AS live_humans_15m,
+          COUNT(DISTINCT visitor_id) FILTER (WHERE is_bot = true AND created_at >= NOW() - INTERVAL '15 minutes') AS live_bots_15m
+        FROM rsp.site_visits
+        WHERE created_at >= NOW() - INTERVAL '15 minutes';
+      `);
+      if (liveRes.rows?.[0]) {
+        const row = liveRes.rows[0];
+        liveStats = {
+          liveHumans5m: Number(row.live_humans_5m || 0),
+          liveBots5m: Number(row.live_bots_5m || 0),
+          liveHumans15m: Number(row.live_humans_15m || 0),
+          liveBots15m: Number(row.live_bots_15m || 0),
+        };
+      }
+    } catch (e) {
+      console.warn("[Admin Insights API] Live count query failed:", e);
+    }
+
     return NextResponse.json({
       success: true,
       period,
@@ -244,6 +274,7 @@ export async function GET(req: NextRequest) {
         botPageviews: Number(stats.bot_pageviews || 0),
         totalAllVisitors: Number(stats.total_all_visitors || 0),
         totalAllPageviews: Number(stats.total_all_pageviews || 0),
+        live: liveStats,
       },
       trend: trendRes.rows.map((r) => ({
         date: r.date,

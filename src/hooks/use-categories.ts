@@ -1,5 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
-import { QUERY_KEY } from "@/constants";
+import { QUERY_KEY, STORE } from "@/constants";
+import { getDB } from "@/lib/idb";
 import type { Category } from "@/types";
 
 export const useCategories = () =>
@@ -7,23 +8,18 @@ export const useCategories = () =>
     queryKey: [QUERY_KEY.ALL_CATEGORIES],
     queryFn: async (): Promise<Category[]> => {
       try {
-        const res = await fetch("/api/admin/categories", {
-          cache: "no-store",
-          headers: {
-            "Cache-Control": "no-cache",
-          },
-        });
-        if (res.ok) {
-          const json = await res.json();
-          if (Array.isArray(json.categories)) {
-            return json.categories as Category[];
+        const db = await getDB();
+        if (db) {
+          const categories = await db.getAll(STORE.CATEGORIES);
+          if (categories && categories.length > 0) {
+            return categories as Category[];
           }
         }
       } catch (err) {
-        console.warn("[useCategories] Live fetch failed:", err);
+        console.warn("[useCategories] IDB fetch failed:", err);
       }
       return [];
     },
-    staleTime: 0,
-    refetchOnWindowFocus: true,
+    staleTime: 60000,
+    refetchOnWindowFocus: false,
   });

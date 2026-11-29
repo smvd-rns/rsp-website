@@ -165,6 +165,11 @@ export default function InsightsPage() {
 
   useEffect(() => {
     fetchAnalytics();
+    // Auto-refresh telemetry and live visitors every 20 seconds
+    const interval = setInterval(() => {
+      fetchAnalytics();
+    }, 20000);
+    return () => clearInterval(interval);
   }, [fetchAnalytics]);
 
   const handleSearchChange = (value: string) => {
@@ -318,8 +323,52 @@ export default function InsightsPage() {
         </div>
       </div>
 
-        {/* 5 KPI Metric Cards */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
+      {/* Real-Time Live Visitors Banner */}
+      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25">
+        <div className="flex items-center gap-3">
+          <span className="relative flex h-3 w-3 shrink-0">
+            <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75"></span>
+            <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500"></span>
+          </span>
+          <div>
+            <div className="flex items-center gap-2">
+              <span className="text-sm font-bold text-foreground">
+                Active Live Right Now
+              </span>
+              <span className="text-xs text-muted-foreground font-normal">(past 5 mins)</span>
+            </div>
+            <p className="text-xs text-muted-foreground">
+              Real-time pulse of devotees & visitors browsing your site right now (auto-updates every 20s)
+            </p>
+          </div>
+        </div>
+
+        <div className="flex items-center gap-2 sm:gap-3 flex-wrap">
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-card border border-border shadow-2xs">
+            <span className="text-xs text-muted-foreground font-medium">🟢 Live Humans:</span>
+            <strong className="text-sm font-black text-emerald-700 dark:text-emerald-400">
+              {stats?.live?.liveHumans5m ?? 0} active
+            </strong>
+          </div>
+
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-card border border-border shadow-2xs">
+            <span className="text-xs text-muted-foreground font-medium">🤖 Bots/Crawlers:</span>
+            <strong className="text-sm font-semibold text-muted-foreground">
+              {stats?.live?.liveBots5m ?? 0}
+            </strong>
+          </div>
+
+          <div className="flex items-center gap-2 px-3 py-1.5 rounded-xl bg-card border border-border shadow-2xs">
+            <span className="text-xs text-muted-foreground font-medium">⏱️ Past 15m:</span>
+            <strong className="text-sm font-bold text-foreground">
+              {stats?.live?.liveHumans15m ?? 0} humans
+            </strong>
+          </div>
+        </div>
+      </div>
+
+      {/* 5 KPI Metric Cards */}
+      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4">
           {cards.map((c) => {
             const Icon = c.icon;
             return (
