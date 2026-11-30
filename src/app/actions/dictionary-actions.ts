@@ -2,6 +2,45 @@
 
 import { createAdminClient } from "@/lib/admin-server";
 import { verifyAdmin } from "@/lib/auth-utils";
+import { query } from "@/lib/db";
+
+export const getAllDictionariesAction = async () => {
+  const [speakersRes, languagesRes, contentTypesRes, venuesRes, eventsRes] =
+    await Promise.all([
+      query("SELECT id, name FROM prod.speakers ORDER BY name ASC;"),
+      query(
+        "SELECT id, name, native_name FROM prod.languages ORDER BY name ASC;",
+      ),
+      query("SELECT id, name FROM prod.content_types ORDER BY name ASC;"),
+      query("SELECT id, name FROM prod.venues ORDER BY name ASC;"),
+      query("SELECT id, name, short_name FROM prod.events ORDER BY name ASC;"),
+    ]);
+
+  return {
+    speakers: speakersRes.rows.map((r) => ({
+      id: Number(r.id),
+      name: String(r.name),
+    })),
+    languages: languagesRes.rows.map((r) => ({
+      id: Number(r.id),
+      name: String(r.name),
+      native_name: r.native_name ? String(r.native_name) : null,
+    })),
+    contentTypes: contentTypesRes.rows.map((r) => ({
+      id: Number(r.id),
+      name: String(r.name),
+    })),
+    venues: venuesRes.rows.map((r) => ({
+      id: Number(r.id),
+      name: String(r.name),
+    })),
+    events: eventsRes.rows.map((r) => ({
+      id: Number(r.id),
+      name: String(r.name),
+      short_name: r.short_name ? String(r.short_name) : null,
+    })),
+  };
+};
 
 export const createEvent = async (
   data: string | { name: string; short_name?: string },

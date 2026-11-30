@@ -21,28 +21,29 @@ export interface RecordingFormState {
   youtubeUrl: string;
 }
 
-const createEmptyForm = (): RecordingFormState => ({
-  name: "",
-  selectedParentId: null,
-  selectedSpeakers: [],
-  selectedLanguages: [],
-  selectedVenue: "",
-  selectedEvent: "",
-  selectedType: "",
-  audios: [],
-  materials: [],
-  recordedAt: today(),
-  youtubeUrl: "",
-});
+  export const createEmptyForm = (): RecordingFormState => ({
+    name: "",
+    selectedParentId: null,
+    selectedSpeakers: [],
+    selectedLanguages: [],
+    selectedVenue: "",
+    selectedEvent: "",
+    selectedType: "",
+    audios: [],
+    materials: [],
+    recordedAt: today(),
+    youtubeUrl: "",
+  });
 
-interface DictionariesProps {
-  categories: Category[] | undefined;
-  isLoadingCats: boolean;
-  speakers: { id: number; name: string }[];
-  languages: { id: number; name: string }[];
-  contentTypes: { id: number; name: string }[];
-  isLoadingDicts: boolean;
-  preselectedPath: string | null;
+  interface DictionariesProps {
+    categories: Category[] | undefined;
+isLoadingCats: boolean;
+speakers: { id: number; name: string } [];
+languages: { id: number; name: string } [];
+contentTypes: { id: number; name: string } [];
+venues ?: { id: number; name: string }[];
+isLoadingDicts: boolean;
+preselectedPath: string | null;
 }
 
 export const useRecordingForm = ({
@@ -51,6 +52,7 @@ export const useRecordingForm = ({
   speakers,
   languages,
   contentTypes,
+  venues,
   isLoadingDicts,
   preselectedPath,
 }: DictionariesProps) => {
@@ -67,50 +69,75 @@ export const useRecordingForm = ({
   }, []);
 
   useEffect(() => {
-    if (isLoadingCats || isLoadingDicts || hasInitialized) return;
-    if (!categories) return;
+    setForm((prev) => {
+      const next = { ...prev };
+      let changed = false;
 
-    const initialForm = createEmptyForm();
-
-    const defaultSpeaker = speakers.find((s) =>
-      s.name.toLowerCase().includes("radheshyam das"),
-    );
-    if (defaultSpeaker) {
-      initialForm.selectedSpeakers = [String(defaultSpeaker.id)];
-    }
-
-    const defaultLang = languages.find(
-      (l) => l.name.toLowerCase() === "english",
-    );
-    if (defaultLang) {
-      initialForm.selectedLanguages = [String(defaultLang.id)];
-    }
-
-    const defaultType = contentTypes.find(
-      (t) => t.name.toLowerCase() === "lecture",
-    );
-    if (defaultType) {
-      initialForm.selectedType = String(defaultType.id);
-    }
-
-    if (preselectedPath) {
-      const parent = categories.find((c) => c.url_path === preselectedPath);
-      if (parent) {
-        initialForm.selectedParentId = parent.id;
+      if (next.selectedSpeakers.length === 0 && speakers.length > 0) {
+        const defaultSpeaker = speakers.find((s) =>
+          s.name.toLowerCase().includes("radheshyam das"),
+        );
+        if (defaultSpeaker) {
+          next.selectedSpeakers = [String(defaultSpeaker.id)];
+          changed = true;
+        }
       }
-    }
 
-    setForm(initialForm);
-    setHasInitialized(true);
+      if (next.selectedLanguages.length === 0 && languages.length > 0) {
+        const defaultLang = languages.find(
+          (l) => l.name.toLowerCase() === "english",
+        );
+        if (defaultLang) {
+          next.selectedLanguages = [String(defaultLang.id)];
+          changed = true;
+        }
+      }
+
+      if (!next.selectedType && contentTypes.length > 0) {
+        const defaultType = contentTypes.find(
+          (t) => t.name.toLowerCase() === "lecture",
+        );
+        if (defaultType) {
+          next.selectedType = String(defaultType.id);
+          changed = true;
+        }
+      }
+
+      if (!next.selectedVenue && venues && venues.length > 0) {
+        const defaultVenue = venues.find(
+          (v) =>
+            v.name.toLowerCase().includes("nvcc") ||
+            v.name.toLowerCase().includes("pune"),
+        );
+        if (defaultVenue) {
+          next.selectedVenue = String(defaultVenue.id);
+          changed = true;
+        }
+      }
+
+          if (!next.selectedParentId && preselectedPath && categories) {
+            const parent = categories.find((c) => c.url_path === preselectedPath);
+            if (parent) {
+              next.selectedParentId = parent.id;
+              changed = true;
+            }
+          }
+
+          return changed ? next : prev;
+        });
+
+    if (!isLoadingCats && !isLoadingDicts && categories) {
+      setHasInitialized(true);
+    }
   }, [
     categories,
     isLoadingCats,
     speakers,
     languages,
     contentTypes,
+    venues,
     isLoadingDicts,
     preselectedPath,
-    hasInitialized,
   ]);
 
   const updateField = <K extends keyof RecordingFormState>(

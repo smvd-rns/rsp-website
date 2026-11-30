@@ -64,6 +64,7 @@ export default function NewRecordingPage() {
       speakers,
       languages,
       contentTypes,
+      venues,
       isLoadingDicts,
       preselectedPath,
     });
@@ -465,6 +466,13 @@ export default function NewRecordingPage() {
       <RecordingForm
         mode="create"
         categories={categories}
+        speakers={speakers}
+        languages={languages}
+        contentTypes={contentTypes}
+        venues={venues}
+        events={events}
+        isLoadingCats={isLoadingCats}
+        isLoadingDicts={isLoadingDicts}
         formState={form}
         onChangeField={updateField}
         onSubmit={handleSubmit}
