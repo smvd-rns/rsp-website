@@ -1,5 +1,6 @@
 import pool from './db';
 import { naturalSortByName } from './utils';
+import { resolveDirectCategoryImageUrl, isDefaultCategoryArtwork } from './storage';
 import type { Category, EnrichedRecording } from '@/types';
 import type { CategoryPageData } from '@/hooks/use-category-page';
 
@@ -357,18 +358,14 @@ export async function getCategoryPageDataFromDb(
     parentCategories = parentIds.map((id) => pMap.get(id)).filter(Boolean);
   }
 
-  const isDefaultImage = (url?: string | null) =>
-    !url ||
-    url === '/rsp.webp' ||
-    url.includes('1uSfBfVRfVqNdhDJteMuOSYbVdYWEAUUZ');
-
   // If current category has no custom image, fall back to nearest parent category artwork
-  if (isDefaultImage(category.image_url)) {
+  const currentCatImg = resolveDirectCategoryImageUrl(category);
+  if (isDefaultCategoryArtwork(currentCatImg)) {
     for (let i = parentCategories.length - 1; i >= 0; i--) {
       const p = parentCategories[i];
-      const pUrl = p?.image_url ? String(p.image_url).trim() : '';
-      if (!isDefaultImage(pUrl)) {
-        category.image_url = pUrl;
+      const pImg = resolveDirectCategoryImageUrl(p);
+      if (!isDefaultCategoryArtwork(pImg)) {
+        category.image_url = pImg;
         if (p.img) category.img = Number(p.img);
         break;
       }
@@ -379,9 +376,11 @@ export async function getCategoryPageDataFromDb(
   const subcategories = subRes.rows
     .map((row: any) => {
       const sub = mapCategoryRow(row);
-      if (isDefaultImage(sub.image_url)) {
-        if (!isDefaultImage(category.image_url)) {
-          sub.image_url = category.image_url;
+      const subImg = resolveDirectCategoryImageUrl(sub);
+      if (isDefaultCategoryArtwork(subImg)) {
+        const parentImg = resolveDirectCategoryImageUrl(category);
+        if (!isDefaultCategoryArtwork(parentImg)) {
+          sub.image_url = parentImg;
           if (!sub.img && category.img) {
             sub.img = category.img;
           }

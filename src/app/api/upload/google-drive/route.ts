@@ -4,26 +4,32 @@ import { type NextRequest, NextResponse } from "next/server";
 import { getSessionFromRequest } from "@/lib/auth-server";
 import { query } from "@/lib/db";
 
+export const maxDuration = 300;
+
 // Google Drive API configuration
 const CVMS_ROOT_FOLDER_ID =
+  process.env.ROOT_FOLDER_ID ||
   process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID ||
-  "1N6jD_rDxSJ7pfl1BmZTNe269h_s3EcfZ";
+  "1TiSVIN9jOZwjIGvUabXqmU8M_kUMJzp2";
 
-let cachedAudioRootId: string | null = "1LdVJeB0mr1VVTjOqZV83PX7ui2clckxu";
-let cachedImagesFolderId: string | null = "1H6cm8f1DFjtnHP17yTuEHe9hu4VGFpHb";
+let cachedAudioRootId: string | null = null;
+let cachedImagesFolderId: string | null = null;
 
 /**
  * Initialize Google Drive API client using OAuth 2.0 refresh token.
  * Modeled directly after the Voicegurukul drive client implementation.
  */
 async function getDriveClient() {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+  const clientId =
+    process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID;
+  const clientSecret =
+    process.env.GOOGLE_CLIENT_SECRET || process.env.CLIENT_SECRET;
+  const refreshToken =
+    process.env.GOOGLE_REFRESH_TOKEN || process.env.REFRESH_TOKEN;
 
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error(
-      "Google Drive OAuth credentials not configured. Please set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and GOOGLE_REFRESH_TOKEN in environment variables.",
+      "Google Drive OAuth credentials not configured. Please set CLIENT_ID, CLIENT_SECRET, and REFRESH_TOKEN in environment variables.",
     );
   }
 
@@ -131,20 +137,27 @@ async function ensureFolder(
 }
 
 /**
+ * Get or ensure the audio root folder ('Radheshyam Das').
+ */
+async function getOrCreateAudioRootFolder(): Promise<string> {
+  const rootId =
+    process.env.ROOT_FOLDER_ID || process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
+  if (rootId) return rootId;
+  if (cachedAudioRootId) return cachedAudioRootId;
+  cachedAudioRootId = await ensureFolder("Radheshyam Das", CVMS_ROOT_FOLDER_ID);
+  return cachedAudioRootId;
+}
+
+/**
  * Get or ensure the 'Images' folder inside CVMS / Radheshyam Das.
  */
 async function getOrCreateImagesFolder(): Promise<string> {
+  const imgDir = process.env.IMAGES_DIRECTORY;
+  if (imgDir) return imgDir;
   if (cachedImagesFolderId) return cachedImagesFolderId;
 
-  // Ensure 'Radheshyam Das' under CVMS
-  if (!cachedAudioRootId) {
-    cachedAudioRootId = await ensureFolder(
-      "Radheshyam Das",
-      CVMS_ROOT_FOLDER_ID,
-    );
-  }
-
-  cachedImagesFolderId = await ensureFolder("Images", cachedAudioRootId);
+  const audioRoot = await getOrCreateAudioRootFolder();
+  cachedImagesFolderId = await ensureFolder("Images", audioRoot);
   return cachedImagesFolderId;
 }
 

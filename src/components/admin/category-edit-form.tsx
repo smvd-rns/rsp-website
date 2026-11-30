@@ -615,10 +615,36 @@ export const CategoryEditForm = ({
               </span>
             </div>
           </div>
+        </CardContent>
+      </Card>
 
-          <div className="space-y-2 pt-2 border-t border-border/50">
-            <Label className="text-xs font-bold text-foreground uppercase tracking-wider">
-              Parent Category (Folder Tree Location)
+      {/* ------------------------------------------------------------- */}
+      {/* 2. CARD: PARENT CATEGORY / HIERARCHY LOCATION                  */}
+      {/* ------------------------------------------------------------- */}
+      <Card className="border-2 border-emerald-500/40 hover:border-emerald-500/60 rounded-3xl shadow-sm transition-all overflow-hidden bg-emerald-500/[0.03]">
+        <CardHeader className="border-b border-emerald-500/20 bg-emerald-500/[0.08] px-6 py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div className="flex items-center gap-3.5">
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30 shadow-2xs">
+              <FolderTree className="h-5 w-5" />
+            </div>
+            <div>
+              <CardTitle className="text-base font-bold text-foreground flex items-center gap-2">
+                Parent Category (Folder Location)
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Move or place this category under a parent category or leave at Root.
+              </CardDescription>
+            </div>
+          </div>
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+            Hierarchy Location
+          </span>
+        </CardHeader>
+        <CardContent className="p-6 space-y-3">
+          <div className="space-y-1.5">
+            <Label className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5">
+              <FolderTree className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
+              <span>Select Parent Category</span>
             </Label>
             <CategoryCombobox
               categories={
@@ -636,7 +662,12 @@ export const CategoryEditForm = ({
                 handleParentChange(cat);
               }}
               excludeId={category.id}
+              defaultExcludeDump={false}
+              allowRoot={true}
             />
+            <p className="text-[11px] text-muted-foreground pl-1">
+              Select None (Root Category) for a top-level category, or select another folder to place it inside.
+            </p>
           </div>
         </CardContent>
       </Card>

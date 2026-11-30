@@ -1,9 +1,12 @@
-import { renderHook, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import * as trashActions from "@/app/actions/trash-actions";
 import { STORE } from "@/constants";
 import * as idb from "@/lib/idb";
-import { createQueryWrapper } from "@/test-utils";
 import { useTrashPage } from "./use-trash";
+
+vi.mock("@tanstack/react-query", () => ({
+  useQuery: vi.fn((options: any) => options),
+}));
 
 describe("useTrashPage", () => {
   beforeEach(() => {
@@ -14,21 +17,56 @@ describe("useTrashPage", () => {
     vi.restoreAllMocks();
   });
 
-  it("should return empty arrays when trash category does not exist", async () => {
+  it("should return live data from getTrashDataAction when available", async () => {
+    vi.spyOn(trashActions, "getTrashDataAction").mockResolvedValue({
+      categories: [
+        {
+          id: 10,
+          name: "Live Trashed Category",
+          path: "1",
+          url_path: "trash.c1",
+        } as any,
+      ],
+      recordings: [
+        {
+          id: 50,
+          name: "Live Trashed Recording",
+          category_id: 1,
+        } as any,
+      ],
+      initialized: true,
+    });
+
+    const queryDef = useTrashPage() as any;
+    const res = await queryDef.queryFn();
+
+    expect(res.initialized).toBe(true);
+    expect(res.categories).toHaveLength(1);
+    expect(res.recordings).toHaveLength(1);
+  });
+
+  it("should fall back to IDB when getTrashDataAction fails and return empty arrays", async () => {
+    vi.spyOn(trashActions, "getTrashDataAction").mockRejectedValue(
+      new Error("Network error"),
+    );
+
     const mockDb = {
       getAll: vi.fn().mockResolvedValue([]),
     };
     vi.spyOn(idb, "getDB").mockResolvedValue(mockDb as any);
 
-    const { result } = renderHook(() => useTrashPage(), {
-      wrapper: createQueryWrapper(),
-    });
+    const queryDef = useTrashPage() as any;
+    const res = await queryDef.queryFn();
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.initialized).toBe(false);
+    expect(res.initialized).toBe(true);
+    expect(res.categories).toHaveLength(0);
   });
 
-  it("should return categories and recordings in trash", async () => {
+  it("should fall back to IDB and return categories and recordings in trash", async () => {
+    vi.spyOn(trashActions, "getTrashDataAction").mockRejectedValue(
+      new Error("Network error"),
+    );
+
     const mockCategories = [
       { id: 999, url_path: "trash", path: "0" },
       { id: 10, path: "999", name: "Trashed Category" },
@@ -48,13 +86,11 @@ describe("useTrashPage", () => {
     };
     vi.spyOn(idb, "getDB").mockResolvedValue(mockDb as any);
 
-    const { result } = renderHook(() => useTrashPage(), {
-      wrapper: createQueryWrapper(),
-    });
+    const queryDef = useTrashPage() as any;
+    const res = await queryDef.queryFn();
 
-    await waitFor(() => expect(result.current.isSuccess).toBe(true));
-    expect(result.current.data?.initialized).toBe(true);
-    expect(result.current.data?.categories).toHaveLength(1);
-    expect(result.current.data?.recordings).toHaveLength(1);
+    expect(res.initialized).toBe(true);
+    expect(res.categories).toHaveLength(1);
+    expect(res.recordings).toHaveLength(1);
   });
 });

@@ -16,9 +16,12 @@ let cachedQueryAttachmentsFolderId: string | null = null;
  * Obtain a fresh Google Drive access token using refresh token.
  */
 export const getGoogleDriveAccessToken = async (): Promise<string> => {
-  const clientId = process.env.GOOGLE_CLIENT_ID;
-  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const refreshToken = process.env.GOOGLE_REFRESH_TOKEN;
+  const clientId =
+    process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID;
+  const clientSecret =
+    process.env.GOOGLE_CLIENT_SECRET || process.env.CLIENT_SECRET;
+  const refreshToken =
+    process.env.GOOGLE_REFRESH_TOKEN || process.env.REFRESH_TOKEN;
 
   if (!clientId || !clientSecret || !refreshToken) {
     throw new Error(
@@ -105,6 +108,8 @@ const driveFetch = async <T>(
   return (await res.json()) as T;
 };
 
+const folderLookupCache = new Map<string, { id: string; name: string }>();
+
 /**
  * Find a folder by name inside a specific parent folder.
  */
@@ -112,6 +117,11 @@ export const findFolder = async (
   name: string,
   parentId?: string,
 ): Promise<{ id: string; name: string } | null> => {
+  const cacheKey = `${parentId || "root"}:${name}`;
+  if (folderLookupCache.has(cacheKey)) {
+    return folderLookupCache.get(cacheKey)!;
+  }
+
   const safeName = name.replace(/'/g, "\\'");
   let query = `name = '${safeName}' and mimeType = 'application/vnd.google-apps.folder' and trashed = false`;
   if (parentId) {
@@ -124,6 +134,7 @@ export const findFolder = async (
 
   const res = await driveFetch<{ files?: { id: string; name: string }[] }>(url);
   if (res.files && res.files.length > 0) {
+    folderLookupCache.set(cacheKey, res.files[0]);
     return res.files[0];
   }
   return null;
@@ -136,8 +147,14 @@ export const ensureFolder = async (
   name: string,
   parentId?: string,
 ): Promise<{ id: string; name: string }> => {
+  const cacheKey = `${parentId || "root"}:${name}`;
+  if (folderLookupCache.has(cacheKey)) {
+    return folderLookupCache.get(cacheKey)!;
+  }
+
   const existing = await findFolder(name, parentId);
   if (existing) {
+    folderLookupCache.set(cacheKey, existing);
     return existing;
   }
 
@@ -157,6 +174,7 @@ export const ensureFolder = async (
     },
   );
 
+  folderLookupCache.set(cacheKey, created);
   return { id: created.id, name };
 };
 
@@ -166,7 +184,8 @@ export const ensureFolder = async (
 export const getOrCreateCvmsFolder = async (): Promise<string> => {
   if (cachedCvmsFolderId) return cachedCvmsFolderId;
 
-  const configuredRootId = process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
+  const configuredRootId =
+    process.env.ROOT_FOLDER_ID || process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
   if (configuredRootId?.trim()) {
     cachedCvmsFolderId = configuredRootId.trim();
     return cachedCvmsFolderId;
@@ -183,6 +202,11 @@ export const getOrCreateCvmsFolder = async (): Promise<string> => {
  */
 export const getOrCreateAudioRootFolder = async (): Promise<string> => {
   if (cachedAudioRootFolderId) return cachedAudioRootFolderId;
+  const configuredRoot = process.env.ROOT_FOLDER_ID?.trim();
+  if (configuredRoot) {
+    cachedAudioRootFolderId = configuredRoot;
+    return cachedAudioRootFolderId;
+  }
   const cvmsId = await getOrCreateCvmsFolder();
   const folder = await ensureFolder("Radheshyam Das", cvmsId);
   cachedAudioRootFolderId = folder.id;
@@ -195,6 +219,11 @@ export const getOrCreateAudioRootFolder = async (): Promise<string> => {
  */
 export const getOrCreateVideoRootFolder = async (): Promise<string> => {
   if (cachedVideoRootFolderId) return cachedVideoRootFolderId;
+  const configuredVideoRoot = process.env.ROOT_VIDEO_FOLDER_ID?.trim();
+  if (configuredVideoRoot) {
+    cachedVideoRootFolderId = configuredVideoRoot;
+    return cachedVideoRootFolderId;
+  }
   const cvmsId = await getOrCreateCvmsFolder();
   const folder = await ensureFolder("Radheshyam Das Videos", cvmsId);
   cachedVideoRootFolderId = folder.id;
@@ -206,6 +235,11 @@ export const getOrCreateVideoRootFolder = async (): Promise<string> => {
  */
 export const getOrCreateImagesFolder = async (): Promise<string> => {
   if (cachedImagesFolderId) return cachedImagesFolderId;
+  const configuredImages = process.env.IMAGES_DIRECTORY?.trim();
+  if (configuredImages) {
+    cachedImagesFolderId = configuredImages;
+    return cachedImagesFolderId;
+  }
   const audioRootId = await getOrCreateAudioRootFolder();
   const folder = await ensureFolder("Images", audioRootId);
   cachedImagesFolderId = folder.id;
@@ -217,6 +251,11 @@ export const getOrCreateImagesFolder = async (): Promise<string> => {
  */
 export const getOrCreateQueryAttachmentsFolder = async (): Promise<string> => {
   if (cachedQueryAttachmentsFolderId) return cachedQueryAttachmentsFolderId;
+  const configuredAttachments = process.env.QUERY_ATTACHMENTS_DIR_ID?.trim();
+  if (configuredAttachments) {
+    cachedQueryAttachmentsFolderId = configuredAttachments;
+    return cachedQueryAttachmentsFolderId;
+  }
   const audioRootId = await getOrCreateAudioRootFolder();
   const folder = await ensureFolder("Query Attachments", audioRootId);
   cachedQueryAttachmentsFolderId = folder.id;
@@ -282,19 +321,25 @@ export const resolveCategoryDualFolderIds = async (
     // Sequence of folder names from root down to this category
     const folderNames = [...ancestorNames, category.name];
 
-    // 1. Build / verify hierarchy in 'Radheshyam Das' (audio & materials)
-    let currentAudioParent = audioRootId;
-    for (const name of folderNames) {
-      const folder = await ensureFolder(name, currentAudioParent);
-      currentAudioParent = folder.id;
-    }
-
-    // 2. Build / verify hierarchy in 'Radheshyam Das Videos' (videos mirror)
-    let currentVideoParent = videoRootId;
-    for (const name of folderNames) {
-      const folder = await ensureFolder(name, currentVideoParent);
-      currentVideoParent = folder.id;
-    }
+    // Concurrently build / verify hierarchy in both 'Radheshyam Das' (audio) and 'Radheshyam Das Videos' (video)
+    const [currentAudioParent, currentVideoParent] = await Promise.all([
+      (async () => {
+        let parent = audioRootId;
+        for (const name of folderNames) {
+          const folder = await ensureFolder(name, parent);
+          parent = folder.id;
+        }
+        return parent;
+      })(),
+      (async () => {
+        let parent = videoRootId;
+        for (const name of folderNames) {
+          const folder = await ensureFolder(name, parent);
+          parent = folder.id;
+        }
+        return parent;
+      })(),
+    ]);
 
     // Save newly resolved folder IDs to rsp.categories for future zero-creation lookups
     if (currentAudioParent && currentVideoParent) {
@@ -337,23 +382,34 @@ export const resolveRecordingDualFolderIds = async (
   let recAudioFolderId = existingFolderId || null;
   let recVideoFolderId = existingVideoFolderId || null;
 
-  if (recAudioFolderId && catAudioFolderId) {
-    await moveFileToFolder(recAudioFolderId, catAudioFolderId);
-  } else if (!recAudioFolderId && catAudioFolderId) {
-    const folder = await ensureFolder(recFolderName, catAudioFolderId);
-    recAudioFolderId = folder.id;
-  }
-
-  if (recVideoFolderId && catVideoFolderId) {
-    await moveFileToFolder(recVideoFolderId, catVideoFolderId);
-  } else if (!recVideoFolderId && catVideoFolderId) {
-    const videoFolder = await ensureFolder(recFolderName, catVideoFolderId);
-    recVideoFolderId = videoFolder.id;
-  }
+  const [resolvedAudio, resolvedVideo] = await Promise.all([
+    (async () => {
+      if (recAudioFolderId && catAudioFolderId) {
+        await moveFileToFolder(recAudioFolderId, catAudioFolderId);
+        return recAudioFolderId;
+      }
+      if (!recAudioFolderId && catAudioFolderId) {
+        const folder = await ensureFolder(recFolderName, catAudioFolderId);
+        return folder.id;
+      }
+      return recAudioFolderId || catAudioFolderId;
+    })(),
+    (async () => {
+      if (recVideoFolderId && catVideoFolderId) {
+        await moveFileToFolder(recVideoFolderId, catVideoFolderId);
+        return recVideoFolderId;
+      }
+      if (!recVideoFolderId && catVideoFolderId) {
+        const videoFolder = await ensureFolder(recFolderName, catVideoFolderId);
+        return videoFolder.id;
+      }
+      return recVideoFolderId || catVideoFolderId;
+    })(),
+  ]);
 
   return {
-    folderId: recAudioFolderId || catAudioFolderId,
-    videoFolderId: recVideoFolderId || catVideoFolderId,
+    folderId: resolvedAudio || catAudioFolderId,
+    videoFolderId: resolvedVideo || catVideoFolderId,
   };
 };
 

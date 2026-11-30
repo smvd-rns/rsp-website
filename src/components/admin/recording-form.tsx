@@ -326,35 +326,34 @@ export const RecordingForm = ({
         </CardContent>
       </Card>
 
-      {/* 3. Category & Details Card - Violet / Purple Accent */}
-      <Card className="border border-violet-500/25 hover:border-violet-500/50 rounded-2xl shadow-xs transition-all overflow-hidden bg-card/80 backdrop-blur-xs">
-        <CardHeader className="border-b border-violet-500/15 bg-violet-500/[0.04] px-6 py-4 flex flex-row items-center justify-between gap-4">
+      {/* 2. Target Category Location Card - Prominent Emerald Theme */}
+      <Card className="border-2 border-emerald-500/40 hover:border-emerald-500/60 rounded-2xl shadow-sm transition-all overflow-hidden bg-emerald-500/[0.03]">
+        <CardHeader className="border-b border-emerald-500/20 bg-emerald-500/[0.08] px-6 py-4 flex flex-row items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <div className="w-9 h-9 rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 border border-violet-500/25 shadow-2xs">
-              <FolderTree className="h-4.5 w-4.5" />
+            <div className="w-9 h-9 rounded-xl bg-emerald-500/20 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0 border border-emerald-500/30 shadow-2xs">
+              <FolderTree className="h-5 w-5" />
             </div>
             <div>
-              <CardTitle className="text-sm font-bold tracking-tight text-foreground">
-                Category & Details
+              <CardTitle className="text-sm font-bold tracking-tight text-foreground flex items-center gap-2">
+                <span>Target Category</span>
+                <span className="text-destructive font-black">*</span>
               </CardTitle>
               <CardDescription className="text-xs text-muted-foreground">
-                Select category folder, format, date, speaker, language, and
-                venue.
+                Select the folder / category tree location where this discourse belongs.
               </CardDescription>
             </div>
           </div>
-          <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 shrink-0">
-            Category & Info
+          <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-1 rounded-full bg-emerald-500/20 text-emerald-800 dark:text-emerald-300 border border-emerald-500/30 shrink-0">
+            Folder Location
           </span>
         </CardHeader>
-        <CardContent className="p-6 space-y-5">
-          {/* Parent Category */}
+        <CardContent className="p-6 space-y-3">
           <div className="space-y-1.5">
             <Label
               htmlFor="parent_id"
-              className="text-xs font-bold text-muted-foreground uppercase tracking-wider flex items-center gap-1.5"
+              className="text-xs font-bold text-foreground uppercase tracking-wider flex items-center gap-1.5"
             >
-              <FolderTree className="w-3.5 h-3.5 text-violet-600" />
+              <FolderTree className="w-3.5 h-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>Select Category</span>
               <span className="text-destructive font-black">*</span>
             </Label>
@@ -362,12 +361,38 @@ export const RecordingForm = ({
               categories={activeCategories}
               value={formState.selectedParentId}
               onChange={(id) => onChangeField("selectedParentId", id)}
+              placeholder="Search or browse category tree..."
+              defaultExcludeDump={false}
               allowRoot={false}
             />
-            <p className="text-[11px] text-muted-foreground/80 pl-1">
-              Select the category where this recording belongs.
+            <p className="text-[11px] text-muted-foreground pl-1">
+              Select where this discourse should be filed. Open the tree diagram or search by name.
             </p>
           </div>
+        </CardContent>
+      </Card>
+
+      {/* 3. Metadata & Details Card - Violet / Purple Accent */}
+      <Card className="border border-violet-500/25 hover:border-violet-500/50 rounded-2xl shadow-xs transition-all overflow-hidden bg-card/80 backdrop-blur-xs">
+        <CardHeader className="border-b border-violet-500/15 bg-violet-500/[0.04] px-6 py-4 flex flex-row items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-xl bg-violet-500/15 text-violet-600 dark:text-violet-400 flex items-center justify-center shrink-0 border border-violet-500/25 shadow-2xs">
+              <Calendar className="h-4.5 w-4.5" />
+            </div>
+            <div>
+              <CardTitle className="text-sm font-bold tracking-tight text-foreground">
+                Discourse Metadata & Taxonomy
+              </CardTitle>
+              <CardDescription className="text-xs text-muted-foreground">
+                Specify format, date, speakers, languages, venue, and event.
+              </CardDescription>
+            </div>
+          </div>
+          <span className="text-[10px] font-semibold px-2.5 py-1 rounded-full bg-violet-500/15 text-violet-700 dark:text-violet-300 border border-violet-500/25 shrink-0">
+            Metadata
+          </span>
+        </CardHeader>
+        <CardContent className="p-6 space-y-5">
 
           <div className="grid gap-5 sm:grid-cols-2">
             {/* Content Format / Type */}
@@ -678,15 +703,15 @@ export const RecordingForm = ({
         </div>
       )}
 
-      {/* 5. Sticky / Action Bar */}
-      <div className="sticky bottom-4 z-30 p-4 rounded-2xl bg-card/95 backdrop-blur-md border border-border/80 shadow-lg flex items-center justify-between gap-4">
+      {/* 5. Responsive Actions Footer (Non-floating) */}
+      <div className="pt-6 border-t border-border/80 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 mt-4">
         <Button
           type="button"
           variant="outline"
           size="sm"
           onClick={onReset}
           disabled={isSubmitting || isUploading}
-          className="rounded-xl border-border/80 text-xs font-semibold cursor-pointer hover:bg-muted"
+          className="rounded-xl border-border/80 text-xs font-semibold cursor-pointer hover:bg-muted h-10 w-full sm:w-auto"
         >
           <RotateCcw className="w-3.5 h-3.5 mr-1.5 text-muted-foreground" />
           <span>{resetButtonText}</span>
@@ -701,7 +726,7 @@ export const RecordingForm = ({
             dictsData.isLoading ||
             isUploading
           }
-          className="rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold h-11 px-8 text-sm cursor-pointer shadow-md shadow-orange-500/25 transition-all"
+          className="rounded-xl bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white font-bold h-11 px-8 text-sm cursor-pointer shadow-md shadow-orange-500/25 transition-all w-full sm:w-auto"
         >
           <Sparkles className="w-4 h-4 mr-2" />
           <span>{submitButtonText}</span>

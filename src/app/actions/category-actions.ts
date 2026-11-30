@@ -343,20 +343,14 @@ export const deleteCategoryWithContents = async (
     // Permanent Deletion: delete recordings, materials, metadata, categories
     if (allRecordingIds.length > 0) {
       await query(
-        "DELETE FROM rsp.materials WHERE recording_id = ANY($1::bigint[]);",
+        "DELETE FROM rsp.materials WHERE recordingid = ANY($1::bigint[]);",
         [allRecordingIds],
       );
-      await query("DELETE FROM rsp.rec_meta WHERE id = ANY($1::bigint[]);", [
-        allRecordingIds,
-      ]);
       await query("DELETE FROM rsp.recordings WHERE id = ANY($1::bigint[]);", [
         allRecordingIds,
       ]);
     }
 
-    await query("DELETE FROM rsp.cat_meta WHERE id = ANY($1::bigint[]);", [
-      allCategoryIds,
-    ]);
     await query("DELETE FROM rsp.categories WHERE id = ANY($1::bigint[]);", [
       allCategoryIds,
     ]);

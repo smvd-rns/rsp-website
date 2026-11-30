@@ -481,19 +481,82 @@ export const softDeleteRecording = async (
   categoryUrlPath?: string,
 ) => {
   await verifyAdmin();
+
+  // 1. Fetch current recording parent and comment
+  const recRes = await query(
+    "SELECT id, parentid, comment FROM rsp.recordings WHERE id = $1 LIMIT 1;",
+    [id],
+  );
+  if (recRes.rows.length === 0) {
+    throw new Error("Recording not found");
+  }
+
+  const currentParentId =
+    recRes.rows[0].parentid !== null && recRes.rows[0].parentid !== undefined
+      ? Number(recRes.rows[0].parentid)
+      : categoryId;
+  const existingComment = (recRes.rows[0].comment as string) || "";
+  const cleanedComment = existingComment.replace(/^orig_parentid:\d+;?/, "");
+  const newComment = `orig_parentid:${currentParentId};${cleanedComment}`;
+
+  // 2. Resolve Trash category ID
+  const trashRes = await query(
+    "SELECT id FROM rsp.categories WHERE url_path = 'trash' LIMIT 1;",
+  );
+  const trashId = trashRes.rows[0]?.id ? Number(trashRes.rows[0].id) : 1;
+
+  // 3. Move recording to Trash category in PostgreSQL
+  await query(
+    "UPDATE rsp.recordings SET parentid = $1, comment = $2 WHERE id = $3;",
+    [trashId, newComment, id],
+  );
+
+  // 4. Also call trashRecording (for Drive / external upload service)
   await trashRecording(id);
-  await revalidateRecordingCategory(categoryId, categoryUrlPath);
+
+  // 5. Revalidate original category
+  await revalidateRecordingCategory(currentParentId, categoryUrlPath);
 };
 
 export const restoreRecording = async (id: number) => {
   await verifyAdmin();
-  await untrashRecording(id);
+
+  // 1. Fetch current recording to extract orig_parentid from comment
   const recRes = await query(
-    "SELECT parentid FROM rsp.recordings WHERE id = $1 LIMIT 1;",
+    "SELECT id, parentid, comment FROM rsp.recordings WHERE id = $1 LIMIT 1;",
     [id],
   );
-  if (recRes.rows.length > 0) {
-    await revalidateRecordingCategory(Number(recRes.rows[0].parentid));
+  if (recRes.rows.length === 0) {
+    throw new Error("Recording not found");
+  }
+
+  const comment = (recRes.rows[0].comment as string) || "";
+  const match = comment.match(/^orig_parentid:(\d+);?/);
+  let targetParentId: number | null = match ? Number(match[1]) : null;
+  const cleanedComment = comment.replace(/^orig_parentid:\d+;?/, "");
+
+  if (targetParentId) {
+    const catCheck = await query(
+      "SELECT id FROM rsp.categories WHERE id = $1 AND url_path != 'trash' AND url_path NOT LIKE 'trash.%' LIMIT 1;",
+      [targetParentId],
+    );
+    if (catCheck.rows.length === 0) {
+      targetParentId = null;
+    }
+  }
+
+  // 2. Restore recording parent in PostgreSQL
+  await query(
+    "UPDATE rsp.recordings SET parentid = $1, comment = $2 WHERE id = $3;",
+    [targetParentId, cleanedComment || null, id],
+  );
+
+  // 3. Untrash recording in Drive/service
+  await untrashRecording(id);
+
+  // 4. Revalidate restored category
+  if (targetParentId) {
+    await revalidateRecordingCategory(targetParentId);
   }
 };
 

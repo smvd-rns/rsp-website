@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2, Trash2 } from "lucide-react";
+import { Folder, Loader2, Music, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { clearTrashAction } from "@/app/actions/trash-actions";
 import { CategoryTable } from "@/components/admin/category-table";
@@ -26,6 +26,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QUERY_KEY } from "@/constants";
 import { useTrashPage } from "@/hooks/use-trash";
 import { localClearTrash } from "@/lib/idb";
@@ -146,20 +147,57 @@ const TrashPage = () => {
         </AlertDialog>
       </div>
 
-      <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card">
-        <CardHeader className="border-b border-border/60 bg-muted/20 px-6 py-4">
-          <CardTitle className="text-sm font-bold tracking-tight text-foreground">
-            Items in Trash ({totalCount})
-          </CardTitle>
-          <CardDescription className="text-xs text-muted-foreground">
-            Items can be restored with a single click or permanently purged.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="p-6 space-y-8">
-          <CategoryTable categories={categories} isTrash />
-          <RecordingsTable recordings={recordings} isTrash />
-        </CardContent>
-      </Card>
+      {totalCount === 0 ? (
+        <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-12 text-center">
+          <div className="w-14 h-14 rounded-2xl bg-muted/60 text-muted-foreground flex items-center justify-center mx-auto mb-4 border border-border/60">
+            <Trash2 className="w-7 h-7" />
+          </div>
+          <h3 className="text-lg font-bold text-foreground">Trash is empty</h3>
+          <p className="text-xs text-muted-foreground max-w-sm mx-auto mt-1">
+            Soft-deleted categories and recordings will appear here. You can
+            safely restore them or purge them permanently.
+          </p>
+        </Card>
+      ) : (
+        <Tabs
+          defaultValue={recordings.length > 0 ? "recordings" : "categories"}
+          className="w-full space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <TabsList className="bg-muted/60 p-1 rounded-xl h-auto border border-border/60">
+              <TabsTrigger
+                value="recordings"
+                className="rounded-lg text-xs font-semibold gap-1.5 px-3 py-1.5 data-[state=active]:bg-card data-[state=active]:shadow-xs cursor-pointer"
+              >
+                <Music className="w-3.5 h-3.5" />
+                <span>Recordings ({recordings.length})</span>
+              </TabsTrigger>
+              <TabsTrigger
+                value="categories"
+                className="rounded-lg text-xs font-semibold gap-1.5 px-3 py-1.5 data-[state=active]:bg-card data-[state=active]:shadow-xs cursor-pointer"
+              >
+                <Folder className="w-3.5 h-3.5" />
+                <span>Categories ({categories.length})</span>
+              </TabsTrigger>
+            </TabsList>
+            <span className="text-xs text-muted-foreground">
+              Total {totalCount} item{totalCount === 1 ? "" : "s"} in trash
+            </span>
+          </div>
+
+          <TabsContent value="recordings" className="mt-0">
+            <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-6">
+              <RecordingsTable recordings={recordings} isTrash />
+            </Card>
+          </TabsContent>
+
+          <TabsContent value="categories" className="mt-0">
+            <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-6">
+              <CategoryTable categories={categories} isTrash />
+            </Card>
+          </TabsContent>
+        </Tabs>
+      )}
     </div>
   );
 };

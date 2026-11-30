@@ -57,15 +57,16 @@ export default function NewRecordingPage() {
     useState<UploadProgressInfo | null>(null);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-  const { form, updateField, resetForm } = useRecordingForm({
-    categories,
-    isLoadingCats,
-    speakers,
-    languages,
-    contentTypes,
-    isLoadingDicts,
-    preselectedPath,
-  });
+  const { form, setForm, updateField, resetForm, resetForNextUpload } =
+    useRecordingForm({
+      categories,
+      isLoadingCats,
+      speakers,
+      languages,
+      contentTypes,
+      isLoadingDicts,
+      preselectedPath,
+    });
 
   const selectedParent =
     categories?.find((c) => c.id === form.selectedParentId) || null;
@@ -398,11 +399,10 @@ export default function NewRecordingPage() {
       queryClient.invalidateQueries({ queryKey: [STORE.RECORDINGS] });
       queryClient.invalidateQueries({ queryKey: [STORE.MATERIALS] });
       triggerSync([STORE.RECORDINGS, STORE.MATERIALS]);
-      toast.success("Recording created successfully");
+      toast.success("Recording created successfully! Ready for next upload.");
       sessionStorage.removeItem("new_recording_form_session");
-      router.push(
-        `/admin/content/${categoryPath(selectedParent.url_path as string)}`,
-      );
+      // Retain selected parent category and taxonomies so admin can upload multiple recordings smoothly
+      resetForNextUpload();
     } catch (err: unknown) {
       const msg =
         err instanceof Error ? err.message : "Failed to create recording";
@@ -464,6 +464,7 @@ export default function NewRecordingPage() {
 
       <RecordingForm
         mode="create"
+        categories={categories}
         formState={form}
         onChangeField={updateField}
         onSubmit={handleSubmit}

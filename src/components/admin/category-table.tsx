@@ -688,26 +688,26 @@ export const CategoryTable = ({
 
           {/* Table Canvas */}
           <div className="rounded-2xl border border-border/80 overflow-hidden shadow-2xs bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  {!isTrash && <TableHead className="w-[50px]"></TableHead>}
-                  <TableHead>Name</TableHead>
-                  <TableHead className="hidden sm:table-cell">
-                    URL Path
-                  </TableHead>
-                  <TableHead className="w-[100px] text-right">
-                    Actions
-                  </TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                <DndContext
-                  sensors={sensors}
-                  collisionDetection={closestCenter}
-                  onDragEnd={handleDragEnd}
-                  modifiers={[restrictToVerticalAxis]}
-                >
+            <DndContext
+              sensors={sensors}
+              collisionDetection={closestCenter}
+              onDragEnd={handleDragEnd}
+              modifiers={[restrictToVerticalAxis]}
+            >
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    {!isTrash && <TableHead className="w-[50px]"></TableHead>}
+                    <TableHead>Name</TableHead>
+                    <TableHead className="hidden sm:table-cell">
+                      URL Path
+                    </TableHead>
+                    <TableHead className="w-[100px] text-right">
+                      Actions
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   <SortableContext
                     items={paginatedCategories.map((c) => c.id)}
                     strategy={verticalListSortingStrategy}
@@ -736,9 +736,9 @@ export const CategoryTable = ({
                       </TableRow>
                     )}
                   </SortableContext>
-                </DndContext>
-              </TableBody>
-            </Table>
+                </TableBody>
+              </Table>
+            </DndContext>
           </div>
 
           {/* Pagination Controls Footer */}

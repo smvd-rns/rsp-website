@@ -146,11 +146,30 @@ export const useRecordingForm = ({
     }
   };
 
+  const resetForNextUpload = () => {
+    setForm((prev) => ({
+      ...createEmptyForm(),
+      selectedParentId: prev.selectedParentId,
+      selectedSpeakers: prev.selectedSpeakers,
+      selectedLanguages: prev.selectedLanguages,
+      selectedVenue: prev.selectedVenue,
+      selectedEvent: prev.selectedEvent,
+      selectedType: prev.selectedType,
+    }));
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+  };
+
   return {
     form,
+    setForm,
     updateField,
     updateMaterials,
     resetForm,
+    resetForNextUpload,
     hasRestored: hasInitialized,
   };
 };

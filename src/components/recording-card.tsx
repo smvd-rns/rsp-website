@@ -24,6 +24,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { ADMIN_ROLE_ID, QUERY_KEY, STREAM_LIMIT_BYTES } from "@/constants";
 import { useSession } from "@/components/providers";
 import { softDeleteRecording } from "@/app/actions/recording-actions";
+import { localTrashRecording } from "@/lib/idb";
 import { useAudioPlayback } from "@/hooks/use-audio";
 import { useBatchDownloader } from "@/hooks/use-batch-downloader";
 import { useCategories } from "@/hooks/use-categories";
@@ -44,6 +45,16 @@ import {
 } from "@/lib/utils";
 import type { EnrichedRecording } from "@/types";
 import { RecordingMeta } from "./recording-meta";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "./ui/alert-dialog";
 import { Button } from "./ui/button";
 import {
   DropdownMenu,
@@ -109,19 +120,29 @@ export const RecordingCard = ({
     userRole === 8 ||
     session?.user?.user_metadata?.["role"] === "admin";
 
-  const handleTrashRecording = async (e: React.MouseEvent) => {
-    e.stopPropagation();
-    if (!window.confirm(`Move "${rec.name}" to Trash?`)) return;
+  const [showTrashConfirm, setShowTrashConfirm] = useState(false);
+  const [isTrashing, setIsTrashing] = useState(false);
+
+  const confirmTrashRecording = async () => {
+    setIsTrashing(true);
     const toastId = toast.loading("Moving recording to trash...");
     try {
       await softDeleteRecording(rec.id, rec.category_id || 0);
+      await localTrashRecording(rec.id);
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY.CATEGORY_PAGE] });
+      queryClient.invalidateQueries({ queryKey: ["trash"] });
+      if (typeof window !== "undefined") {
+        window.dispatchEvent(new Event("trigger-sync"));
+      }
       toast.success("Recording moved to trash", { id: toastId });
+      setShowTrashConfirm(false);
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to delete recording",
         { id: toastId },
       );
+    } finally {
+      setIsTrashing(false);
     }
   };
 
@@ -356,53 +377,97 @@ export const RecordingCard = ({
 
   const hasMaterials = Boolean(rec.materials && rec.materials.length > 0);
 
+  const trashModal = isAdmin ? (
+    <AlertDialog
+      open={showTrashConfirm}
+      onOpenChange={(open) => {
+        if (!isTrashing) setShowTrashConfirm(open);
+      }}
+    >
+      <AlertDialogContent
+        onClick={(e) => e.stopPropagation()}
+        className="rounded-2xl border border-border/80 sm:max-w-md"
+      >
+        <AlertDialogHeader>
+          <div className="flex items-center gap-3 mb-1">
+            <div className="w-10 h-10 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center shrink-0 border border-destructive/20 shadow-2xs">
+              <Trash2 className="w-5 h-5" />
+            </div>
+            <AlertDialogTitle className="text-lg font-bold tracking-tight text-foreground font-heading">
+              Move to Trash?
+            </AlertDialogTitle>
+          </div>
+          <AlertDialogDescription className="text-xs text-muted-foreground pt-1">
+            Are you sure you want to move this recording to trash? It will no longer appear on public pages, but you can restore it anytime from the Admin Trash &amp; Archive portal.
+          </AlertDialogDescription>
+          <div className="mt-3 p-3 rounded-xl bg-muted/40 border border-border/60 text-xs font-medium text-foreground flex items-center gap-2.5">
+            <Music className="w-4 h-4 text-primary shrink-0" />
+            <span className="truncate">{rec.name}</span>
+          </div>
+        </AlertDialogHeader>
+        <AlertDialogFooter className="mt-4 gap-2 sm:gap-0">
+          <AlertDialogCancel
+            disabled={isTrashing}
+            onClick={(e) => {
+              e.stopPropagation();
+              setShowTrashConfirm(false);
+            }}
+            className="rounded-xl h-9 text-xs font-semibold cursor-pointer"
+          >
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            disabled={isTrashing}
+            onClick={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              confirmTrashRecording();
+            }}
+            className="bg-destructive text-destructive-foreground hover:bg-destructive/90 rounded-xl h-9 text-xs font-semibold cursor-pointer shadow-xs"
+          >
+            {isTrashing ? (
+              <>
+                <Loader2 className="h-3.5 w-3.5 animate-spin mr-1.5" />
+                Moving...
+              </>
+            ) : (
+              <>
+                <Trash2 className="h-3.5 w-3.5 mr-1.5" />
+                Move to Trash
+              </>
+            )}
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  ) : null;
+
   if (viewMode === "grid") {
     const ytCover = rec.yt_id ? `/api/thumbnail/${rec.yt_id}` : null;
     const fallbackCover = "/rsp.webp";
 
     const initialCat = categories?.find((c) => c?.id === rec.category_id);
-    let validCategoryCover: string | null = null;
-    if (initialCat) {
-      let node: typeof initialCat | undefined = initialCat;
-      const visited = new Set<number>();
-      if (node.id) visited.add(Number(node.id));
-
-      while (node) {
-        const cover = getCategoryImageUrl(node, "webp");
-        const isDefault =
-          !cover ||
-          cover === "/rsp.webp" ||
-          cover === DEFAULT_FALLBACK_IMAGE_URL ||
-          cover.includes("1uSfBfVRfVqNdhDJteMuOSYbVdYWEAUUZ");
-        if (!isDefault) {
-          validCategoryCover = cover;
-          break;
-        }
-
-        const rawPid =
-          (node as Record<string, unknown>).parentid ??
-          (node as Record<string, unknown>).parent_id ??
-          (node.path && String(node.path).includes(".")
-            ? Number(String(node.path).split(".").pop())
-            : Number(node.path) || null);
-        const pid = Number(rawPid);
-        if (!pid || Number.isNaN(pid) || visited.has(pid)) break;
-        visited.add(pid);
-
-        node = categories?.find((c) => Number(c.id) === pid);
-      }
-    }
+    const categoryCover = initialCat
+      ? getCategoryImageUrl(initialCat, "webp", categories)
+      : null;
+    const isDefaultCover =
+      !categoryCover ||
+      categoryCover === "/rsp.webp" ||
+      categoryCover === DEFAULT_FALLBACK_IMAGE_URL ||
+      categoryCover.includes("1uSfBfVRfVqNdhDJteMuOSYbVdYWEAUUZ");
+    const validCategoryCover = isDefaultCover ? null : categoryCover;
 
     const finalCover = ytCover || validCategoryCover || fallbackCover;
 
     return (
-      // biome-ignore lint/a11y/noStaticElementInteractions: recording card keyboard navigation
-      <div
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: recording card keyboard navigation
-        tabIndex={0}
-        data-recording-item
-        onKeyDown={onKeyDown}
-        className={cn(
+      <>
+        {/* biome-ignore lint/a11y/noStaticElementInteractions: recording card keyboard navigation */}
+        <div
+          // biome-ignore lint/a11y/noNoninteractiveTabindex: recording card keyboard navigation
+          tabIndex={0}
+          data-recording-item
+          onKeyDown={onKeyDown}
+          className={cn(
           "group flex flex-col h-full rounded-2xl border-[1.5px] border-[#8b5a2b]/35 dark:border-amber-600/40 bg-linear-to-b from-[#fffbf4] via-[#fff7ec] to-[#fff1df] dark:from-[#241911] dark:via-[#1e140d] dark:to-[#18100a] overflow-hidden shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_3px_0_rgba(0,0,0,0.04)] hover:scale-[1.015] hover:border-[#8b5a2b] dark:hover:border-amber-500 hover:shadow-[0_12px_28px_-6px_rgba(139,90,43,0.18)] active:scale-[0.99] focus:ring-2 focus:ring-primary focus:outline-none transition-all duration-300 ease-out",
           isHighlighted && "border-primary bg-primary/5 ring-2 ring-primary",
         )}
@@ -665,7 +730,10 @@ export const RecordingCard = ({
                       </Link>
                     </DropdownMenuItem>
                     <DropdownMenuItem
-                      onClick={handleTrashRecording}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setShowTrashConfirm(true);
+                      }}
                       className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium text-destructive focus:text-destructive"
                     >
                       <Trash2 className="w-3.5 h-3.5" />
@@ -678,17 +746,20 @@ export const RecordingCard = ({
           </div>
         </div>
       </div>
-    );
-  }
+      {trashModal}
+    </>
+  );
+}
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: handled for custom list focus/navigation
-    <div
-      // biome-ignore lint/a11y/noNoninteractiveTabindex: handled for custom list focus/navigation
-      tabIndex={0}
-      data-recording-item
-      onKeyDown={onKeyDown}
-      className={cn(
+    <>
+      {/* biome-ignore lint/a11y/noStaticElementInteractions: handled for custom list focus/navigation */}
+      <div
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: handled for custom list focus/navigation
+        tabIndex={0}
+        data-recording-item
+        onKeyDown={onKeyDown}
+        className={cn(
         "p-4 border-[1.5px] rounded-2xl shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_3px_0_rgba(0,0,0,0.04)] flex flex-col md:flex-row justify-between items-start md:items-center gap-2 group transition-all duration-300 ease-out hover:scale-[1.01] hover:border-[#8b5a2b] dark:hover:border-amber-500 hover:shadow-[0_8px_25px_-5px_rgba(139,90,43,0.18)] active:scale-[0.99] focus:ring-1 focus:ring-primary focus:outline-none",
         isHighlighted
           ? "border-primary bg-primary/5 ring-1 ring-primary"
@@ -908,7 +979,10 @@ export const RecordingCard = ({
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem
-                onClick={handleTrashRecording}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowTrashConfirm(true);
+                }}
                 className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium text-destructive focus:text-destructive"
               >
                 <Trash2 className="w-3.5 h-3.5" />
@@ -919,5 +993,7 @@ export const RecordingCard = ({
         )}
       </div>
     </div>
-  );
+    {trashModal}
+  </>
+);
 };

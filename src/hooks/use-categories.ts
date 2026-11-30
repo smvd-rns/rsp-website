@@ -5,6 +5,7 @@ import { QUERY_KEY, STORE } from "@/constants";
 import { getDB } from "@/lib/idb";
 import type { Category } from "@/types";
 import { useSession } from "@/components/providers";
+import { getAllCategoriesForAdmin } from "@/app/actions/category-actions";
 
 export interface UseCategoriesOptions {
   forceAdmin?: boolean;
@@ -28,41 +29,52 @@ export const useCategories = (options?: UseCategoriesOptions) => {
   return useQuery({
     queryKey: [QUERY_KEY.ALL_CATEGORIES, isAdmin ? "admin" : "public"],
     queryFn: async (): Promise<Category[]> => {
-      // 1. If admin (or forced admin), fetch live categories from /api/admin/categories
+      // 1. If admin (or forced admin), fetch live categories via Server Action or API
       if (isAdmin) {
         try {
-          const res = await fetch("/api/admin/categories");
-          if (res.ok) {
-            const json = await res.json();
-            if (
-              json?.categories &&
-              Array.isArray(json.categories) &&
-              json.categories.length > 0
-            ) {
-              // Cache into IndexedDB for snappy subsequent loads
-              try {
-                const db = await getDB();
-                if (db) {
-                  const tx = db.transaction(STORE.CATEGORIES, "readwrite");
-                  for (const cat of json.categories) {
-                    tx.store.put(cat);
-                  }
-                  await tx.done;
+          const serverCats = await getAllCategoriesForAdmin();
+          if (
+            serverCats &&
+            Array.isArray(serverCats) &&
+            serverCats.length > 0
+          ) {
+            try {
+              const db = await getDB();
+              if (db) {
+                const tx = db.transaction(STORE.CATEGORIES, "readwrite");
+                for (const cat of serverCats) {
+                  tx.store.put(cat);
                 }
-              } catch (idbErr) {
-                console.warn(
-                  "[useCategories] Failed to update IDB with admin categories:",
-                  idbErr,
-                );
+                await tx.done;
               }
-              return json.categories as Category[];
+            } catch (idbErr) {
+              console.warn(
+                "[useCategories] Failed to update IDB with admin categories:",
+                idbErr,
+              );
             }
+            return serverCats;
           }
-        } catch (err) {
-          console.warn(
-            "[useCategories] Live admin categories fetch failed, falling back to IDB:",
-            err,
-          );
+        } catch {
+          // Fallback to /api/admin/categories endpoint if action check had issues
+          try {
+            const res = await fetch("/api/admin/categories");
+            if (res.ok) {
+              const json = await res.json();
+              if (
+                json?.categories &&
+                Array.isArray(json.categories) &&
+                json.categories.length > 0
+              ) {
+                return json.categories as Category[];
+              }
+            }
+          } catch (err) {
+            console.warn(
+              "[useCategories] Live admin categories fetch failed, falling back to IDB:",
+              err,
+            );
+          }
         }
       }
 

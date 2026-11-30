@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CategoryEditDialog } from "@/components/admin/category-edit-dialog";
 import { useSession } from "@/components/providers";
 import { ADMIN_ROLE_ID, QUERY_KEY } from "@/constants";
-import { DEFAULT_FALLBACK_IMAGE_URL, getCategoryImageUrl } from "@/lib/storage";
+import { DEFAULT_FALLBACK_IMAGE_URL, getCategoryImageUrl, isDefaultCategoryArtwork } from "@/lib/storage";
 import { categoryPath } from "@/lib/utils";
 import { useCategories } from "@/hooks/use-categories";
 import type { Category } from "@/types";
@@ -18,75 +18,29 @@ interface CategoryCardProps {
   priority?: boolean;
 }
 
-const isDefaultArtwork = (url?: string | null): boolean =>
-  !url ||
-  url === "/rsp.webp" ||
-  url === DEFAULT_FALLBACK_IMAGE_URL ||
-  url.includes("1uSfBfVRfVqNdhDJteMuOSYbVdYWEAUUZ");
+export const CategoryCard = ({
+  cat,
+  onKeyDown,
+  priority,
+}: CategoryCardProps) => {
+  const { data: allCategories } = useCategories();
+  const { session } = useSession();
+  const queryClient = useQueryClient();
+  const [triedParent, setTriedParent] = useState(false);
+  const [editDialogOpen, setEditDialogOpen] = useState(false);
 
-const findParentCategoryArtwork = (
-  current: Category,
-  allCategories?: Category[]
-): string | undefined => {
-  if (!allCategories || allCategories.length === 0) return undefined;
+  const userRole = Number(
+    session?.user?.app_metadata?.["role_id"] ??
+    session?.user?.user_metadata?.["role"] ??
+    0
+  );
+  const isAdmin =
+    userRole === ADMIN_ROLE_ID ||
+    userRole === 1 ||
+    userRole === 8 ||
+    session?.user?.user_metadata?.["role"] === "admin";
 
-  const visited = new Set<number>([Number(current.id)]);
-  let node: Category | undefined = current;
-
-  while (node) {
-    const rawPid =
-      (node as any).parentid ??
-      (node as any).parent_id ??
-      (node.path && String(node.path).includes(".")
-        ? Number(String(node.path).split(".").pop())
-        : Number(node.path) || null);
-
-    const pid = Number(rawPid);
-    if (!pid || isNaN(pid) || visited.has(pid)) break;
-    visited.add(pid);
-
-    const parent = allCategories.find((c) => Number(c.id) === pid);
-    if (!parent) break;
-
-    const parentUrl = getCategoryImageUrl(parent, "webp");
-      if (!isDefaultArtwork(parentUrl)) {
-        return parentUrl;
-      }
-      node = parent;
-    }
-
-    return undefined;
-  };
-
-  export const CategoryCard = ({
-    cat,
-    onKeyDown,
-    priority,
-  }: CategoryCardProps) => {
-    const { data: allCategories } = useCategories();
-    const { session } = useSession();
-    const queryClient = useQueryClient();
-    const [triedParent, setTriedParent] = useState(false);
-    const [editDialogOpen, setEditDialogOpen] = useState(false);
-
-    const userRole = Number(
-      session?.user?.app_metadata?.["role_id"] ??
-      session?.user?.user_metadata?.["role"] ??
-      0
-    );
-    const isAdmin =
-      userRole === ADMIN_ROLE_ID ||
-      userRole === 1 ||
-      userRole === 8 ||
-      session?.user?.user_metadata?.["role"] === "admin";
-
-    const directImg = getCategoryImageUrl(cat, "webp");
-    const parentImg = findParentCategoryArtwork(cat, allCategories);
-
-    // If category has its own custom artwork, use it; otherwise fall back to parent artwork
-    const primaryImg = !isDefaultArtwork(directImg)
-      ? directImg
-      : (parentImg || directImg || DEFAULT_FALLBACK_IMAGE_URL);
+  const primaryImg = getCategoryImageUrl(cat, "webp", allCategories);
 
     const href = categoryPath(cat.url_path);
 

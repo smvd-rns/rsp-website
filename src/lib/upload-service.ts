@@ -80,9 +80,9 @@ export interface ClearTrashResponse {
 
 const isGoogleDriveDirectEnabled = (): boolean => {
   return Boolean(
-    process.env.GOOGLE_REFRESH_TOKEN &&
-      process.env.GOOGLE_CLIENT_ID &&
-      process.env.GOOGLE_CLIENT_SECRET,
+    (process.env.GOOGLE_REFRESH_TOKEN || process.env.REFRESH_TOKEN) &&
+      (process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID) &&
+      (process.env.GOOGLE_CLIENT_SECRET || process.env.CLIENT_SECRET),
   );
 };
 
@@ -609,26 +609,81 @@ export const deleteCategoryPermanently = async (
 export const deleteRecordingPermanently = async (
   id: number,
 ): Promise<{ success: boolean }> => {
+  // 1. Fetch recording info and materials
+  const recRes = await query(
+    "SELECT id, gdriveid, videogdriveid FROM rsp.recordings WHERE id = $1 LIMIT 1;",
+    [id],
+  );
+  const rec = recRes.rows[0];
+
+  const matRes = await query(
+    "SELECT id, gdriveid FROM rsp.materials WHERE recordingid = $1;",
+    [id],
+  );
+
+  // 2. Delete Drive files if direct Google Drive is enabled
   if (isGoogleDriveDirectEnabled()) {
-    return { success: true };
+    try {
+      if (rec?.gdriveid) await deleteDriveItemDirect(rec.gdriveid);
+      if (rec?.videogdriveid) await deleteDriveItemDirect(rec.videogdriveid);
+      for (const m of matRes.rows) {
+        if (m.gdriveid) await deleteDriveItemDirect(m.gdriveid);
+      }
+    } catch (gdriveErr) {
+      console.warn(
+        `[upload-service] Failed to delete drive files for recording ${id}:`,
+        gdriveErr,
+      );
+    }
   }
 
-  return callUploadService<{ success: boolean }>(`/api/recordings/${id}`, {
-    method: "DELETE",
-  });
+  // 3. Delete from database
+  await query("DELETE FROM rsp.materials WHERE recordingid = $1;", [id]);
+  await query("DELETE FROM rsp.recordings WHERE id = $1;", [id]);
+
+  if (!isGoogleDriveDirectEnabled()) {
+    try {
+      await callUploadService<{ success: boolean }>(`/api/recordings/${id}`, {
+        method: "DELETE",
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  return { success: true };
 };
 
 export const clearTrashService = async (): Promise<ClearTrashResponse> => {
-  if (isGoogleDriveDirectEnabled()) {
-    return {
-      success: true,
-      deletedDriveCount: 0,
-      deletedRecordingsCount: 0,
-      deletedCategoriesCount: 0,
-    };
+  // 1. Fetch and delete all recordings in trash (parentid = 1)
+  const trashRecs = await query(
+    "SELECT id FROM rsp.recordings WHERE parentid = 1;",
+  );
+  for (const r of trashRecs.rows) {
+    await deleteRecordingPermanently(Number(r.id));
   }
 
-  return callUploadService<ClearTrashResponse>(`/api/trash/clear`, {
-    method: "POST",
-  });
+  // 2. Fetch and delete all categories in trash
+  const trashCats = await query(
+    "SELECT id FROM rsp.categories WHERE (url_path = 'trash' OR url_path LIKE 'trash.%') AND id != 1;",
+  );
+  for (const c of trashCats.rows) {
+    await deleteCategoryPermanently(Number(c.id));
+  }
+
+  if (!isGoogleDriveDirectEnabled()) {
+    try {
+      await callUploadService<ClearTrashResponse>(`/api/trash/clear`, {
+        method: "POST",
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    success: true,
+    deletedRecordingsCount: trashRecs.rows.length,
+    deletedCategoriesCount: trashCats.rows.length,
+  };
 };
