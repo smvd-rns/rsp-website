@@ -65,6 +65,7 @@ export default function NewRecordingPage() {
       languages,
       contentTypes,
       venues,
+      events,
       isLoadingDicts,
       preselectedPath,
     });

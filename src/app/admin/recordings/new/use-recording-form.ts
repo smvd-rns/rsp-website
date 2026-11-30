@@ -35,15 +35,16 @@ export interface RecordingFormState {
     youtubeUrl: "",
   });
 
-  interface DictionariesProps {
-    categories: Category[] | undefined;
-isLoadingCats: boolean;
-speakers: { id: number; name: string } [];
-languages: { id: number; name: string } [];
-contentTypes: { id: number; name: string } [];
-venues ?: { id: number; name: string }[];
-isLoadingDicts: boolean;
-preselectedPath: string | null;
+interface DictionariesProps {
+  categories: Category[] | undefined;
+  isLoadingCats: boolean;
+  speakers: { id: number; name: string }[];
+  languages: { id: number; name: string }[];
+  contentTypes: { id: number; name: string }[];
+  venues?: { id: number; name: string }[];
+  events?: { id: number; name: string; short_name?: string | null }[];
+  isLoadingDicts: boolean;
+  preselectedPath: string | null;
 }
 
 export const useRecordingForm = ({
@@ -53,6 +54,7 @@ export const useRecordingForm = ({
   languages,
   contentTypes,
   venues,
+  events,
   isLoadingDicts,
   preselectedPath,
 }: DictionariesProps) => {
@@ -136,6 +138,7 @@ export const useRecordingForm = ({
     languages,
     contentTypes,
     venues,
+    events,
     isLoadingDicts,
     preselectedPath,
   ]);
