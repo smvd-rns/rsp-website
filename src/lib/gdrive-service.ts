@@ -16,8 +16,7 @@ let cachedQueryAttachmentsFolderId: string | null = null;
  * Obtain a fresh Google Drive access token using refresh token.
  */
 export const getGoogleDriveAccessToken = async (): Promise<string> => {
-  const clientId =
-    process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID;
+  const clientId = process.env.GOOGLE_CLIENT_ID || process.env.CLIENT_ID;
   const clientSecret =
     process.env.GOOGLE_CLIENT_SECRET || process.env.CLIENT_SECRET;
   const refreshToken =
@@ -81,10 +80,12 @@ const driveFetch = async <T>(
     ? path
     : `https://www.googleapis.com/drive/v3${path}`;
 
-  const headers = {
+  const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
-    "Content-Type": "application/json",
-    ...options.headers,
+    ...(options.body !== undefined
+      ? { "Content-Type": "application/json" }
+      : {}),
+    ...(options.headers as Record<string, string> | undefined),
   };
 
   const res = await fetch(url, {
@@ -263,6 +264,20 @@ export const getOrCreateQueryAttachmentsFolder = async (): Promise<string> => {
 };
 
 /**
+ * Checks whether a Google Drive file/folder exists and is not trashed.
+ */
+const isDriveItemActive = async (fileId: string): Promise<boolean> => {
+  try {
+    const file = await driveFetch<{ id?: string; trashed?: boolean }>(
+      `/files/${fileId}?fields=id,trashed&supportsAllDrives=true`,
+    );
+    return Boolean(file.id) && !file.trashed;
+  } catch {
+    return false;
+  }
+};
+
+/**
  * Recursively resolves the folder hierarchy for a category across BOTH
  * 'Radheshyam Das' (audio/materials) AND 'Radheshyam Das Videos' (videos).
  * Returns { folderId, videoFolderId }.
@@ -284,12 +299,18 @@ export const resolveCategoryDualFolderIds = async (
       return { folderId: audioRootId, videoFolderId: videoRootId };
     }
 
-    // Fast-path: If the category already has its Google Drive folders tracked, reuse them directly!
+    // Fast-path: If the category already has active Google Drive folders tracked, reuse them directly
     if (category.gdriveid && category.videogdriveid) {
-      return {
-        folderId: category.gdriveid,
-        videoFolderId: category.videogdriveid,
-      };
+      const [audioActive, videoActive] = await Promise.all([
+        isDriveItemActive(category.gdriveid),
+        isDriveItemActive(category.videogdriveid),
+      ]);
+      if (audioActive && videoActive) {
+        return {
+          folderId: category.gdriveid,
+          videoFolderId: category.videogdriveid,
+        };
+      }
     }
 
     const pathStr = (category.path as string) || "";
@@ -344,7 +365,7 @@ export const resolveCategoryDualFolderIds = async (
     // Save newly resolved folder IDs to rsp.categories for future zero-creation lookups
     if (currentAudioParent && currentVideoParent) {
       await query(
-        "UPDATE rsp.categories SET gdriveid = COALESCE(gdriveid, $1), videogdriveid = COALESCE(videogdriveid, $2) WHERE id = $3;",
+        "UPDATE rsp.categories SET gdriveid = $1, videogdriveid = $2 WHERE id = $3;",
         [currentAudioParent, currentVideoParent, categoryId],
       );
     }
@@ -381,6 +402,13 @@ export const resolveRecordingDualFolderIds = async (
 
   let recAudioFolderId = existingFolderId || null;
   let recVideoFolderId = existingVideoFolderId || null;
+
+  if (recAudioFolderId && !(await isDriveItemActive(recAudioFolderId))) {
+    recAudioFolderId = null;
+  }
+  if (recVideoFolderId && !(await isDriveItemActive(recVideoFolderId))) {
+    recVideoFolderId = null;
+  }
 
   const [resolvedAudio, resolvedVideo] = await Promise.all([
     (async () => {
@@ -475,31 +503,26 @@ export const moveFileToFolder = async (
   fileId: string,
   newParentId: string,
 ): Promise<void> => {
-  try {
-    const file = await driveFetch<{ parents?: string[] }>(
-      `/files/${fileId}?fields=parents&supportsAllDrives=true`,
-    );
+  const file = await driveFetch<{ parents?: string[] }>(
+    `/files/${fileId}?fields=parents&supportsAllDrives=true`,
+  );
 
-    const parents = file.parents || [];
-    if (parents.includes(newParentId)) {
-      return;
-    }
-
-    const oldParents = parents.join(",");
-    let patchUrl = `/files/${fileId}?addParents=${newParentId}&supportsAllDrives=true`;
-    if (oldParents) {
-      patchUrl += `&removeParents=${oldParents}`;
-    }
-
-    await driveFetch(patchUrl, {
-      method: "PATCH",
-    });
-  } catch (err) {
-    console.warn(
-      `[gdrive-service] Failed to move file ${fileId} to ${newParentId}:`,
-      err,
-    );
+  const parents = file.parents || [];
+  if (parents.includes(newParentId)) {
+    return;
   }
+
+  const params = new URLSearchParams({
+    addParents: newParentId,
+    supportsAllDrives: "true",
+  });
+  if (parents.length > 0) {
+    params.set("removeParents", parents.join(","));
+  }
+
+  await driveFetch(`/files/${fileId}?${params.toString()}`, {
+    method: "PATCH",
+  });
 };
 
 /**

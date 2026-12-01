@@ -394,16 +394,26 @@ export const updateRecording = async (id: number, data: RecordingInputData) => {
       deleted: m.deleted ?? false,
     }));
 
+  let driveWarning: string | undefined;
   try {
-    await processRecordingUploads({
+    const processRes = await processRecordingUploads({
       recordingId: id,
       categoryId: targetCategoryId,
       videoGdriveId: existingRecording.videogdriveid || undefined,
       audios: audiosToProcess,
       materials: materialsToProcess,
     });
+    if (processRes && !processRes.success) {
+      driveWarning =
+        processRes.error ||
+        "Recording saved, but Google Drive folder/file move failed.";
+    }
   } catch (err) {
     console.error("Failed to process recording updates in Google Drive:", err);
+    driveWarning =
+      err instanceof Error
+        ? err.message
+        : "Recording saved, but Google Drive folder/file move failed.";
   }
 
   const catRes = await query(
@@ -422,6 +432,7 @@ export const updateRecording = async (id: number, data: RecordingInputData) => {
     const u = updatedRecRes.rows[0];
     return {
       success: true,
+      driveWarning,
       recording: {
         ...u,
         id: Number(u.id),
@@ -437,7 +448,7 @@ export const updateRecording = async (id: number, data: RecordingInputData) => {
       },
     };
   }
-  return { success: true };
+  return { success: true, driveWarning };
 };
 
 export const getRecording = async (id: number) => {

@@ -653,7 +653,11 @@ export default function EditRecordingPage({
       }
       queryClient.invalidateQueries({ queryKey: [STORE.RECORDINGS] });
       queryClient.invalidateQueries({ queryKey: [QUERY_KEY.SYNC] });
-      toast.success("Recording updated successfully");
+      if (updateRes?.driveWarning) {
+        toast.warning(updateRes.driveWarning);
+      } else {
+        toast.success("Recording updated successfully");
+      }
       sessionStorage.removeItem(`edit_recording_form_session_${id}`);
       await router.push(returnTo);
     } catch (err: unknown) {

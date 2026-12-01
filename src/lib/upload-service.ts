@@ -54,6 +54,7 @@ export interface ProcessRecordingUploadsRequest {
 
 export interface ProcessRecordingUploadsResponse {
   success: boolean;
+  error?: string;
   metadata: {
     folderId: string;
     videoFolderId: string;
@@ -367,8 +368,8 @@ export const processRecordingUploads = async (
       // Save folder IDs on rsp.recordings
       if (data.recordingId && folderId) {
         await query(
-          "UPDATE rsp.recordings SET gdriveid = COALESCE(gdriveid, $1), videogdriveid = COALESCE(videogdriveid, $2) WHERE id = $3;",
-          [folderId, videoFolderId, data.recordingId],
+          "UPDATE rsp.recordings SET gdriveid = $1, videogdriveid = COALESCE($2, videogdriveid) WHERE id = $3;",
+          [folderId, videoFolderId || null, data.recordingId],
         );
       }
 
@@ -401,7 +402,7 @@ export const processRecordingUploads = async (
       }
 
       // Rename recording folders if title changed and folder already exists
-      if (recordingName && existingGdriveId) {
+      if (recordingName && existingGdriveId && folderId === existingGdriveId) {
         const cleanTitle = recordingName.trim().replace(/[/\\?%*:|"<>]/g, " ");
         try {
           await renameDriveItem(existingGdriveId, `rec_${cleanTitle}`);
@@ -409,7 +410,11 @@ export const processRecordingUploads = async (
           console.warn("[upload-service] Could not rename rec folder:", fErr);
         }
       }
-      if (recordingName && existingVideoGdriveId) {
+      if (
+        recordingName &&
+        existingVideoGdriveId &&
+        videoFolderId === existingVideoGdriveId
+      ) {
         const cleanTitle = recordingName.trim().replace(/[/\\?%*:|"<>]/g, " ");
         try {
           await renameDriveItem(existingVideoGdriveId, `rec_${cleanTitle}`);
@@ -464,6 +469,7 @@ export const processRecordingUploads = async (
       );
       return {
         success: false,
+        error: err instanceof Error ? err.message : String(err),
         metadata: {
           folderId: "",
           videoFolderId: "",
