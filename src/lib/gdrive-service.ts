@@ -503,6 +503,10 @@ export const moveFileToFolder = async (
   fileId: string,
   newParentId: string,
 ): Promise<void> => {
+  if (!fileId || !newParentId || fileId === newParentId) {
+    return;
+  }
+
   const file = await driveFetch<{ parents?: string[] }>(
     `/files/${fileId}?fields=parents&supportsAllDrives=true`,
   );
@@ -522,6 +526,7 @@ export const moveFileToFolder = async (
 
   await driveFetch(`/files/${fileId}?${params.toString()}`, {
     method: "PATCH",
+    body: JSON.stringify({}),
   });
 };
 

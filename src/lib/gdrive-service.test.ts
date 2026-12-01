@@ -55,6 +55,7 @@ describe("gdrive-service", () => {
     expect(String(patchCall[0])).toContain("addParents=new-parent");
     expect(String(patchCall[0])).toContain("removeParents=old-parent");
     expect(patchCall[1]?.method).toBe("PATCH");
+    expect(patchCall[1]?.body).toBe("{}");
   });
 
   it("throws when moveFileToFolder fails instead of swallowing the error", async () => {
