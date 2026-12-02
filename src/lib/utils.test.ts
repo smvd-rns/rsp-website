@@ -333,4 +333,43 @@ describe.concurrent("utils.ts suite", () => {
       "2019-Oct-20_Silicon Valley_English_Lec_Silicon Valley Kids Q and A_Radheshyam Das.mp3",
     );
   });
+
+  it.concurrent("extractYoutubeId and parseYoutubeUrlOrToast support live, shorts, embed, youtu.be, watch, and raw IDs", async () => {
+    const { extractYoutubeId, parseYoutubeUrlOrToast } = await import("./utils");
+
+    expect(extractYoutubeId("HmFniBmP_EM")).toBe("HmFniBmP_EM");
+    expect(
+      extractYoutubeId("https://youtube.com/live/HmFniBmP_EM?feature=share"),
+    ).toBe("HmFniBmP_EM");
+    expect(
+      extractYoutubeId("https://www.youtube.com/shorts/HmFniBmP_EM?si=123"),
+    ).toBe("HmFniBmP_EM");
+    expect(
+      extractYoutubeId("https://www.youtube.com/embed/HmFniBmP_EM"),
+    ).toBe("HmFniBmP_EM");
+    expect(
+      extractYoutubeId("https://www.youtube-nocookie.com/embed/HmFniBmP_EM"),
+    ).toBe("HmFniBmP_EM");
+    expect(extractYoutubeId("https://youtu.be/HmFniBmP_EM?t=42")).toBe(
+      "HmFniBmP_EM",
+    );
+    expect(
+      extractYoutubeId("https://m.youtube.com/watch?v=HmFniBmP_EM&t=10s"),
+    ).toBe("HmFniBmP_EM");
+
+    const toastSpy = vi.fn();
+    expect(
+      parseYoutubeUrlOrToast(
+        "https://youtube.com/live/HmFniBmP_EM?feature=share",
+        toastSpy,
+      ),
+    ).toEqual({ valid: true, ytId: "HmFniBmP_EM" });
+    expect(toastSpy).not.toHaveBeenCalled();
+
+    expect(parseYoutubeUrlOrToast("not-a-valid-yt", toastSpy)).toEqual({
+      valid: false,
+      ytId: null,
+    });
+    expect(toastSpy).toHaveBeenCalledTimes(1);
+  });
 });

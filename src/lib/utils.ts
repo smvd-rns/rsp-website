@@ -325,12 +325,21 @@ export const extractYoutubeId = (input: string): string | null => {
       if (/^[a-zA-Z0-9_-]{11}$/.test(cleanId)) return cleanId;
     }
 
-    if (hostname.includes("youtube.com")) {
-      const v = url.searchParams.get("v");
+    if (
+      hostname.includes("youtube.com") ||
+      hostname.includes("youtube-nocookie.com")
+    ) {
+      const v = url.searchParams.get("v") || url.searchParams.get("vi");
       if (v && /^[a-zA-Z0-9_-]{11}$/.test(v)) return v;
       const parts = url.pathname.split("/").filter(Boolean);
       const embedIdx = parts.findIndex(
-        (p) => p === "embed" || p === "v" || p === "shorts",
+        (p) =>
+          p === "embed" ||
+          p === "v" ||
+          p === "shorts" ||
+          p === "live" ||
+          p === "e" ||
+          p === "watch",
       );
       if (embedIdx !== -1 && parts[embedIdx + 1]) {
         const clean = parts[embedIdx + 1].split("?")[0];

@@ -3,6 +3,7 @@
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
+import { toast } from "@/lib/toast";
 import {
   Command,
   CommandEmpty,
@@ -79,6 +80,10 @@ export const Combobox = <T extends string | string[]>({
         }
         setSearch("");
       }
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to create new item",
+      );
     } finally {
       setIsAdding(false);
     }

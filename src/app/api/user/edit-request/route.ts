@@ -49,59 +49,77 @@ export async function POST(req: NextRequest) {
     // 1. If not admin (or user is requesting a new role / upgrade), log the request in rsp.user_edit_requests and notify admins
     if (!isAdmin || body.requested_role_id) {
       const requestId = crypto.randomUUID();
-      try {
-        await pool.query(
-          `INSERT INTO rsp.user_edit_requests (
-            id, user_id, name, phone, ashram, temple, purpose,
-            authority_name, authority_email, authority_relationship,
-            requested_role_id, reason, status, requested_at, created_at, updated_at
-          ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending', NOW(), NOW(), NOW())`,
-          [
-            requestId,
-            String(targetUserId),
-            body.name.trim(),
-            body.phone || null,
-            body.ashram || null,
-            body.temple || null,
-            body.purpose || null,
-            body.authority_name || null,
-            body.authority_email || null,
-            body.authority_relationship || null,
-            body.requested_role_id || null,
-            body.reason || null,
-          ]
+      await pool.query(`
+        CREATE TABLE IF NOT EXISTS rsp.user_edit_requests (
+          id TEXT PRIMARY KEY DEFAULT gen_random_uuid()::text,
+          user_id TEXT NOT NULL,
+          name TEXT,
+          phone TEXT,
+          ashram TEXT,
+          temple TEXT,
+          purpose TEXT,
+          authority_name TEXT,
+          authority_email TEXT,
+          authority_relationship TEXT,
+          requested_role_id BIGINT,
+          reason TEXT,
+          status TEXT NOT NULL DEFAULT 'pending',
+          review_comment TEXT,
+          reviewed_at TIMESTAMPTZ,
+          reviewed_by TEXT,
+          requested_at TIMESTAMPTZ DEFAULT NOW(),
+          created_at TIMESTAMPTZ DEFAULT NOW(),
+          updated_at TIMESTAMPTZ DEFAULT NOW()
         );
+      `);
 
-        // Resolve requested role name for email
-        let requestedRoleName = body.ashram || "Member";
-        if (body.requested_role_id) {
-          const roleRes = await pool.query(
-            `SELECT name FROM rsp.roles WHERE id = $1 LIMIT 1`,
-            [body.requested_role_id]
-          );
-          if (roleRes.rows[0]?.name) {
-            requestedRoleName = roleRes.rows[0].name;
-          }
+      await pool.query(
+        `INSERT INTO rsp.user_edit_requests (
+          id, user_id, name, phone, ashram, temple, purpose,
+          authority_name, authority_email, authority_relationship,
+          requested_role_id, reason, status, requested_at, created_at, updated_at
+        ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, 'pending', NOW(), NOW(), NOW())`,
+        [
+          requestId,
+          String(targetUserId),
+          body.name.trim(),
+          body.phone || null,
+          body.ashram || null,
+          body.temple || null,
+          body.purpose || null,
+          body.authority_name || null,
+          body.authority_email || null,
+          body.authority_relationship || null,
+          body.requested_role_id || null,
+          body.reason || null,
+        ],
+      );
+
+      // Resolve requested role name for email
+      let requestedRoleName = body.ashram || "Member";
+      if (body.requested_role_id) {
+        const roleRes = await pool.query(
+          `SELECT name FROM rsp.roles WHERE id = $1 LIMIT 1`,
+          [body.requested_role_id],
+        );
+        if (roleRes.rows[0]?.name) {
+          requestedRoleName = roleRes.rows[0].name;
         }
-
-        // Send email to all admins in background
-        sendNewRoleRequestEmailToAdmins({
-          userName: body.name.trim(),
-          userEmail: session?.email || "",
-          phone: body.phone,
-          temple: body.temple,
-          ashram: body.ashram,
-          requestedRoleName,
-          purpose: body.purpose,
-          authorityName: body.authority_name,
-          authorityEmail: body.authority_email,
-          authorityRelationship: body.authority_relationship,
-        }).catch((err) => {
-          console.error("[Edit-Request Route] Admin notification email failed:", err);
-        });
-      } catch (insertErr) {
-        console.error("[Edit-Request Route] Failed to insert request record:", insertErr);
       }
+
+      // Send email to all admins (awaited so it completes before response finishes; internal try/catch prevents blocking DB save)
+      await sendNewRoleRequestEmailToAdmins({
+        userName: body.name.trim(),
+        userEmail: session?.email || "",
+        phone: body.phone,
+        temple: body.temple,
+        ashram: body.ashram,
+        requestedRoleName,
+        purpose: body.purpose,
+        authorityName: body.authority_name,
+        authorityEmail: body.authority_email,
+        authorityRelationship: body.authority_relationship,
+      });
     }
 
     // 2. Update user profile details in rsp.users
