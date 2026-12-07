@@ -222,7 +222,7 @@ export const updateUserEditRequestStatus = async (
   );
   const requestData = reqRes.rows[0];
 
-  // 2. Update rsp.user_edit_requests status
+  // 2. Update rsp.user_edit_requests status (and resolve any duplicate pending requests for the same user)
   await pool.query(
     `UPDATE rsp.user_edit_requests SET
       status = $1,
@@ -233,6 +233,25 @@ export const updateUserEditRequestStatus = async (
      WHERE id = $4`,
     [action, edits?.review_comment || null, user.id, id],
   );
+
+  if (requestData?.user_id) {
+    await pool.query(
+      `UPDATE rsp.user_edit_requests SET
+        status = $1,
+        review_comment = COALESCE(review_comment, $2),
+        reviewed_by = $3,
+        reviewed_at = NOW(),
+        updated_at = NOW()
+       WHERE CAST(user_id AS TEXT) = $4 AND status = 'pending' AND id <> $5`,
+      [
+        action,
+        edits?.review_comment || null,
+        user.id,
+        String(requestData.user_id),
+        id,
+      ],
+    );
+  }
 
   // 3. If approved, apply the updates to rsp.users
   const targetUserId = requestData?.user_id;
@@ -249,8 +268,7 @@ export const updateUserEditRequestStatus = async (
         purpose = COALESCE($6, purpose),
         authorityname = COALESCE($7, authorityname),
         authorityemail = COALESCE($8, authorityemail),
-        authorityrelationship = COALESCE($9, authorityrelationship),
-        updated_at = NOW()
+        authorityrelationship = COALESCE($9, authorityrelationship)
        WHERE CAST(id AS TEXT) = $10`,
       [
         roleToAssign,

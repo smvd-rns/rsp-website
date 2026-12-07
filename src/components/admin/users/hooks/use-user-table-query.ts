@@ -1,10 +1,17 @@
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useCallback, useState } from "react";
 import { STORE } from "@/constants";
 import { getDB } from "@/lib/idb";
 import type { ActiveUser, WhitelistUser } from "../types";
 
 export type UserQueryFilter<T> = (item: T, search: string) => boolean;
+
+export interface UserRoleStats {
+  total: number;
+  admins: number;
+  leaders: number;
+  monks: number;
+}
 
 export const fetchPaginatedUserList = async <
   T extends {
@@ -21,7 +28,7 @@ export const fetchPaginatedUserList = async <
   limit: number,
   filterFn?: UserQueryFilter<T>,
   roleFilter?: string,
-): Promise<{ users: T[]; count: number }> => {
+): Promise<{ users: T[]; count: number; stats?: UserRoleStats }> => {
   // If querying active users, fetch from live self-hosted PostgreSQL endpoint
   if (storeName === STORE.USERS) {
     try {
@@ -32,7 +39,11 @@ export const fetchPaginatedUserList = async <
       if (res.ok) {
         const json = await res.json();
         if (json?.users) {
-          return { users: json.users as T[], count: Number(json.count || 0) };
+          return {
+            users: json.users as T[],
+            count: Number(json.count || 0),
+            stats: json.stats,
+          };
         }
       }
     } catch (err) {
@@ -109,11 +120,13 @@ export const useUserTableQuery = <T extends ActiveUser | WhitelistUser>(
     queryKey: [storeName, page, search, limit, roleFilter],
     queryFn: () =>
       fetchPaginatedUserList<T>(storeName, page, search, limit, filterFn, roleFilter),
+    placeholderData: keepPreviousData,
     staleTime: 30000,
   });
 
   const users = data?.users ?? [];
   const count = data?.count ?? 0;
+  const stats = data?.stats;
 
   const invalidate = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: [storeName] });
@@ -131,6 +144,7 @@ export const useUserTableQuery = <T extends ActiveUser | WhitelistUser>(
   return {
     users,
     count,
+    stats,
     page,
     setPage,
     search,

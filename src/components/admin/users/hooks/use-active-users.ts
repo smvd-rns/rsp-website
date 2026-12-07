@@ -8,6 +8,7 @@ export const useActiveUsers = () => {
   return {
     activeUsers: query.users,
     activeCount: query.count,
+    stats: query.stats,
     activePage: query.page,
     setActivePage: query.setPage,
     activeSearch: query.search,

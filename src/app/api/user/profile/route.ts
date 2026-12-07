@@ -71,6 +71,28 @@ export async function GET(req: NextRequest) {
     }
 
     const row = res.rows[0];
+    let pendingRequest = null;
+    try {
+      const pendingRes = await pool.query(
+        `SELECT * FROM rsp.user_edit_requests
+         WHERE CAST(user_id AS TEXT) = $1 AND status = 'pending'
+         ORDER BY requested_at DESC
+         LIMIT 1`,
+        [String(row.id)],
+      );
+      if (pendingRes.rows[0]) {
+        const pr = pendingRes.rows[0];
+        pendingRequest = {
+          ...pr,
+          id: String(pr.id),
+          user_id: String(pr.user_id),
+          requested_role_id: pr.requested_role_id ? Number(pr.requested_role_id) : null,
+        };
+      }
+    } catch {
+      // Table may not exist yet in fresh environments
+    }
+
     return NextResponse.json({
       profile: {
         id: String(row.id),
@@ -87,6 +109,7 @@ export async function GET(req: NextRequest) {
         status: row.status || "verified",
         avatar_url: row.avatar_url || session.avatarUrl || null,
       },
+      pendingRequest,
     });
   } catch (err: any) {
     console.error("[Profile API Error]", err);

@@ -22,9 +22,16 @@ const AdminLayout = async ({ children }: { children: React.ReactNode }) => {
         <RouteTracker />
       </Suspense>
       <AdminSidebar />
-      <SidebarInset className="bg-stone-50/60 min-h-screen">
-        {/* Colorful Modern Admin Header matching website Saffron theme */}
-        <header className="flex h-14 shrink-0 items-center justify-between gap-4 px-4 sm:px-6 sticky top-0 z-40 bg-linear-to-r from-orange-600 via-amber-600 to-orange-700 text-white shadow-md border-b border-white/20">
+      <SidebarInset className="bg-background min-h-screen">
+        {/* Theme-aware Admin Header */}
+        <header
+          className="flex h-14 shrink-0 items-center justify-between gap-4 px-4 sm:px-6 sticky top-0 z-40 shadow-md border-b"
+          style={{
+            background: "var(--header-bg, var(--primary))",
+            color: "var(--header-foreground, var(--primary-foreground))",
+            borderColor: "var(--header-border, var(--border))",
+          }}
+        >
           <div className="flex items-center gap-3">
             <SidebarTrigger className="h-8 w-8 rounded-lg bg-white/15 border border-white/25 text-white hover:bg-white/25 hover:text-white cursor-pointer shadow-xs transition-all" />
             <div className="h-4 w-px bg-white/20 hidden sm:block" />

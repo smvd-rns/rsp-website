@@ -32,22 +32,34 @@ const STATUS_BADGES: Record<
   }
 > = {
   approved: {
-    className: "bg-success/10 text-success hover:bg-success/10",
+    className: "bg-success/15 text-success-foreground border border-success/30 hover:bg-success/15 font-semibold",
     icon: <span className="mr-1 h-3 w-3">✓</span>,
     label: "Approved",
   },
   rejected: {
-    className: "",
+    className: "font-semibold",
     icon: <span className="mr-1 h-3 w-3">✗</span>,
     label: "Rejected",
     variant: "destructive",
   },
   pending: {
-    className: "bg-warning/10 text-warning hover:bg-warning/10",
-    icon: <Clock className="mr-1 h-3 w-3 animate-pulse" />,
+    className: "bg-warning/15 text-warning-foreground border border-warning/30 hover:bg-warning/15 font-semibold",
+    icon: <Clock className="mr-1 h-3 w-3" />,
     label: "Pending",
     variant: "secondary",
   },
+};
+
+export const isBrahmacariRequest = (req: UserEditRequestWithUser) => {
+  const roleId = Number(req.requested_role_id || 0);
+  const ashram = (req.ashram || "").toLowerCase();
+  const roleName = (req.roles?.name || "").toLowerCase();
+  return (
+    roleId === 4 ||
+    roleId === 7 ||
+    ashram.includes("brahmac") ||
+    roleName.includes("brahmac")
+  );
 };
 
 interface RequestsTabProps {
@@ -75,8 +87,11 @@ export const RequestsTab = ({ onStatusUpdated }: RequestsTabProps) => {
     setIsReviewOpen(true);
   };
 
-  const openRequests = requests.filter((req) => req.status === "pending");
-  const resolvedRequests = requests.filter(
+  const brahmacariRequests = requests.filter(isBrahmacariRequest);
+  const openRequests = brahmacariRequests.filter(
+    (req) => req.status === "pending",
+  );
+  const resolvedRequests = brahmacariRequests.filter(
     (req) => req.status === "approved" || req.status === "rejected",
   );
 
@@ -85,7 +100,7 @@ export const RequestsTab = ({ onStatusUpdated }: RequestsTabProps) => {
       <AccordionItem
         value={req.id}
         key={req.id}
-        className="border border-border/60 rounded-lg px-4 bg-card shadow-sm"
+        className="border border-border rounded-xl px-4 bg-card shadow-xs hover:border-primary/40 transition-colors"
       >
         <AccordionTrigger className="hover:no-underline py-4 flex items-center justify-between gap-4">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2 sm:gap-4 text-left w-full">
@@ -111,7 +126,7 @@ export const RequestsTab = ({ onStatusUpdated }: RequestsTabProps) => {
             {req.roles?.name && (
               <Badge
                 variant="secondary"
-                className="capitalize text-[10px] py-0.5 px-2 bg-warning/5 text-warning font-medium w-fit sm:ml-2"
+                className="capitalize text-[11px] py-0.5 px-2.5 bg-info/15 text-info-foreground border border-info/30 font-semibold w-fit sm:ml-2"
               >
                 {req.roles.name}
               </Badge>
@@ -119,20 +134,22 @@ export const RequestsTab = ({ onStatusUpdated }: RequestsTabProps) => {
           </div>
           <div className="flex items-center gap-3 shrink-0 mr-2">
             {getStatusBadge(req.status)}
-            {req.status === "pending" && (
-              <Button
-                size="sm"
-                variant="outline"
-                className="flex items-center gap-1.5 h-8 text-warning hover:text-warning hover:bg-warning/5 border-warning/20"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  openReview(req);
-                }}
-              >
-                <Edit className="h-3.5 w-3.5" />
-                Review
-              </Button>
-            )}
+            <Button
+              size="sm"
+              variant={req.status === "pending" ? "default" : "outline"}
+              className={
+                req.status === "pending"
+                  ? "flex items-center gap-1.5 h-8 bg-primary text-primary-foreground hover:bg-primary/90 font-semibold shadow-xs cursor-pointer"
+                  : "flex items-center gap-1.5 h-8 text-xs font-medium cursor-pointer"
+              }
+              onClick={(e) => {
+                e.stopPropagation();
+                openReview(req);
+              }}
+            >
+              <Edit className="h-3.5 w-3.5" />
+              {req.status === "pending" ? "Review" : "Re-review"}
+            </Button>
           </div>
         </AccordionTrigger>
         <AccordionContent className="pt-2 pb-4">
@@ -188,8 +205,8 @@ export const RequestsTab = ({ onStatusUpdated }: RequestsTabProps) => {
                   <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider mb-1">
                     Stated Reason for Update
                   </h4>
-                  <div className="p-2.5 rounded-md bg-warning/5 border border-warning/10 text-warning italic text-xs flex gap-2 items-start">
-                    <Info className="h-4 w-4 text-warning shrink-0 mt-0.5" />
+                  <div className="p-2.5 rounded-md bg-muted/50 border border-border/40 text-foreground italic text-xs flex gap-2 items-start">
+                    <Info className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                     <div>&ldquo;{req.reason}&rdquo;</div>
                   </div>
                 </div>
@@ -287,12 +304,11 @@ export const RequestsTab = ({ onStatusUpdated }: RequestsTabProps) => {
 
   return (
     <>
-      <Card className="border-border/80 shadow-sm">
+      <Card className="border-border shadow-xs">
         <CardHeader>
-          <CardTitle>User Requests</CardTitle>
+          <CardTitle>Brahmacari &amp; Aspiring Brahmacari Requests</CardTitle>
           <CardDescription>
-            Review and manage profile edit or role assignment requests submitted
-            by users.
+            Review and approve Brahmacari and Aspiring Brahmacari ashram access requests. Other roles are open to everyone.
           </CardDescription>
         </CardHeader>
         <CardContent>

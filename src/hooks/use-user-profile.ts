@@ -5,7 +5,7 @@ import { useSession } from "@/components/providers";
 import { STORE } from "@/constants";
 import { useUserPendingRequestIdb } from "@/hooks/use-user-pending-request-idb";
 import { getDB } from "@/lib/idb";
-import type { UserProfile } from "@/types";
+import type { UserEditRequest, UserProfile } from "@/types";
 
 export const useUserProfile = () => {
   const { session, isLoading: sessionLoading } = useSession();
@@ -13,20 +13,45 @@ export const useUserProfile = () => {
 
   const profileQuery = useQuery({
     queryKey: ["user_profile", userId],
-    queryFn: async (): Promise<UserProfile | null> => {
-      if (!userId) return null;
+    queryFn: async (): Promise<{
+      profile: UserProfile | null;
+      pendingRequest: UserEditRequest | null;
+    }> => {
+      if (!userId) return { profile: null, pendingRequest: null };
 
       try {
         const res = await fetch("/api/user/profile");
         if (res.ok) {
           const json = await res.json();
           if (json?.profile) {
-            // Also cache into IndexedDB
+            // Also cache into IndexedDB (and clear stale pending request if none exists)
             const db = await getDB();
             if (db) {
               await db.put(STORE.USERS, json.profile).catch(() => {});
+              if (json.pendingRequest) {
+                await db
+                  .put(STORE.USER_EDIT_REQUESTS, json.pendingRequest)
+                  .catch(() => {});
+              } else {
+                const cachedReqs = await db
+                  .getAll(STORE.USER_EDIT_REQUESTS)
+                  .catch(() => []);
+                for (const r of cachedReqs) {
+                  if (
+                    String(r.user_id) === String(userId) &&
+                    r.status === "pending"
+                  ) {
+                    await db
+                      .delete(STORE.USER_EDIT_REQUESTS, r.id)
+                      .catch(() => {});
+                  }
+                }
+              }
             }
-            return json.profile as UserProfile;
+            return {
+              profile: json.profile as UserProfile,
+              pendingRequest: json.pendingRequest ?? null,
+            };
           }
         }
       } catch (err) {
@@ -37,31 +62,34 @@ export const useUserProfile = () => {
       const db = await getDB();
       if (db) {
         const cached = await db.get(STORE.USERS, userId);
-        if (cached) return cached as UserProfile;
+        if (cached) return { profile: cached as UserProfile, pendingRequest: null };
       }
 
       // Fallback to session data
       if (session?.user) {
         return {
-          id: userId,
-          name: session.user.user_metadata?.name || session.user.email?.split("@")[0] || "",
-          email: session.user.email || "",
-          phone: null,
-          ashram: "Visitor",
-          temple: null,
-          purpose: null,
-          authority_name: null,
-          authority_email: null,
-          authority_relationship: null,
-          role_id: Number(session.user.app_metadata?.role_id || session.user.user_metadata?.role || 1),
-          status: "verified",
-          created_at: null,
-          updated_at: null,
-          avatar_url: session.user.user_metadata?.avatar_url || null,
-        } as unknown as UserProfile;
+          profile: {
+            id: userId,
+            name: session.user.user_metadata?.name || session.user.email?.split("@")[0] || "",
+            email: session.user.email || "",
+            phone: null,
+            ashram: "Visitor",
+            temple: null,
+            purpose: null,
+            authority_name: null,
+            authority_email: null,
+            authority_relationship: null,
+            role_id: Number(session.user.app_metadata?.role_id || session.user.user_metadata?.role || 1),
+            status: "verified",
+            created_at: null,
+            updated_at: null,
+            avatar_url: session.user.user_metadata?.avatar_url || null,
+          } as unknown as UserProfile,
+          pendingRequest: null,
+        };
       }
 
-      return null;
+      return { profile: null, pendingRequest: null };
     },
     enabled: Boolean(userId),
     staleTime: 30000,
@@ -70,12 +98,14 @@ export const useUserProfile = () => {
   const pendingRequestQuery = useUserPendingRequestIdb(userId);
 
   return {
-    profile: profileQuery.data ?? null,
+    profile: profileQuery.data?.profile ?? null,
     isLoading:
       profileQuery.isLoading || pendingRequestQuery.isLoading || sessionLoading,
     error: profileQuery.error,
     refetch: profileQuery.refetch,
-    pendingRequest: pendingRequestQuery.data ?? null,
+    pendingRequest: profileQuery.data
+      ? profileQuery.data.pendingRequest
+      : (pendingRequestQuery.data ?? null),
     isPendingRequestLoading: pendingRequestQuery.isLoading,
   };
 };
@@ -124,8 +154,15 @@ export const useSubmitProfileUpdate = () => {
 
       // Save to IndexedDB immediately
       const db = await getDB();
-      if (db && json.data) {
-        await db.put(STORE.USERS, json.data).catch(() => {});
+      if (db) {
+        if (json.data) {
+          await db.put(STORE.USERS, json.data).catch(() => {});
+        }
+        if (json.pendingRequest) {
+          await db
+            .put(STORE.USER_EDIT_REQUESTS, json.pendingRequest)
+            .catch(() => {});
+        }
       }
 
       return json.data;

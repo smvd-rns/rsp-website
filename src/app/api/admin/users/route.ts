@@ -42,12 +42,29 @@ export async function GET(req: NextRequest) {
     const whereSql =
       whereClauses.length > 0 ? `WHERE ${whereClauses.join(" AND ")}` : "";
 
-    // 1. Get total count for current query
-    const countRes = await pool.query(
-      `SELECT count(u.id) AS total FROM rsp.users u ${whereSql}`,
-      params,
-    );
+    // 1. Get total count for current query + global role stats
+    const [countRes, statsRes] = await Promise.all([
+      pool.query(
+        `SELECT count(u.id) AS total FROM rsp.users u ${whereSql}`,
+        params,
+      ),
+      pool.query(
+        `SELECT
+          COUNT(*) AS total,
+          COUNT(*) FILTER (WHERE role IN (1, 8)) AS admins,
+          COUNT(*) FILTER (WHERE role = 3) AS leaders,
+          COUNT(*) FILTER (WHERE role IN (4, 7)) AS monks
+         FROM rsp.users`,
+      ),
+    ]);
     const totalCount = Number(countRes.rows[0]?.total || 0);
+    const statsRow = statsRes.rows[0] || {};
+    const stats = {
+      total: Number(statsRow.total || 0),
+      admins: Number(statsRow.admins || 0),
+      leaders: Number(statsRow.leaders || 0),
+      monks: Number(statsRow.monks || 0),
+    };
 
     // 2. Fetch paginated users with joined role names (uses idx_users_id for fast paging)
     const queryParams = [...params, limit, offset];
@@ -107,6 +124,7 @@ export async function GET(req: NextRequest) {
     return NextResponse.json({
       users,
       count: totalCount,
+      stats,
       page,
       limit,
     });

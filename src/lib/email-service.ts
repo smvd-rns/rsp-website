@@ -53,17 +53,16 @@ export async function sendNewRoleRequestEmailToAdmins(details: {
       `SELECT email, name FROM rsp.users WHERE role IN (1, 8) AND email IS NOT NULL;`
     );
 
-    const adminEmails = adminRes.rows
-      .map((r: { email: string }) => r.email?.trim())
+    const rawAdminEmails = adminRes.rows
+      .map((r: { email: string }) => r.email?.trim().toLowerCase())
       .filter((e: string) => Boolean(e) && e.includes("@"));
 
     // Add manager email fallback if not in list
-    if (
-      process.env.SMTP_USER &&
-      !adminEmails.includes(process.env.SMTP_USER)
-    ) {
-      adminEmails.push(process.env.SMTP_USER);
+    if (process.env.SMTP_USER && process.env.SMTP_USER.includes("@")) {
+      rawAdminEmails.push(process.env.SMTP_USER.trim().toLowerCase());
     }
+
+    const adminEmails = Array.from(new Set(rawAdminEmails));
 
     if (adminEmails.length === 0) {
       console.warn("[EmailService] No admin emails found to send notification.");
@@ -71,7 +70,9 @@ export async function sendNewRoleRequestEmailToAdmins(details: {
     }
 
     const transporter = getTransporter();
-    const adminUrl = `${SITE_URL}/admin/users`;
+    const adminUrl = `${SITE_URL.replace(/\/+$/, "")}/admin/users?tab=requests`;
+    const roleLabel =
+      details.requestedRoleName || details.ashram || "Elevated Access";
 
     const html = `
 <!DOCTYPE html>
@@ -111,7 +112,7 @@ export async function sendNewRoleRequestEmailToAdmins(details: {
                 Hare Krishna Admins,
               </p>
               <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #5c321e;">
-                A devotee has submitted a request for role or ashram upgrade on the portal. Please review the details below:
+                <strong>${escapeHtml(details.userName)}</strong> is requesting the <strong>${escapeHtml(roleLabel)}</strong> role on the portal. Please review their details below and approve their request:
               </p>
 
               <!-- Devotee Details Card -->
@@ -200,7 +201,7 @@ export async function sendNewRoleRequestEmailToAdmins(details: {
     await transporter.sendMail({
       from: FROM_EMAIL,
       to: adminEmails,
-      subject: `New Role Upgrade Request: ${details.userName} (${details.requestedRoleName || details.ashram || "Access Request"})`,
+      subject: `Approval Needed: ${details.userName} requested ${roleLabel} access`,
       html,
     });
 
@@ -229,7 +230,9 @@ export async function sendRoleApprovedEmailToUser(details: {
     }
 
     const transporter = getTransporter();
-    const portalUrl = `${SITE_URL}/profile`;
+    const portalUrl = SITE_URL.replace(/\/+$/, "");
+    const siteHost = portalUrl.replace(/^https?:\/\//, "");
+    const siteName = "Radheshyam Das Spiritual Discourses";
 
     const html = `
 <!DOCTYPE html>
@@ -275,7 +278,7 @@ export async function sendRoleApprovedEmailToUser(details: {
                 Please accept our humble obeisances. All glories to Srila Prabhupada.
               </p>
               <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #44403c;">
-                We are pleased to inform you that your role upgrade request has been <strong>reviewed and approved</strong> by the administrative committee.
+                We are pleased to inform you that your request for <strong>${escapeHtml(details.approvedRoleName)}</strong> has been <strong>reviewed and approved</strong>! Please access <strong>${siteName}</strong> (<a href="${portalUrl}" style="color: #15803d; font-weight: 600; text-decoration: none;">${escapeHtml(siteHost)}</a>) with your updated privileges.
               </p>
 
               <!-- Approval Summary Box -->
@@ -320,9 +323,9 @@ export async function sendRoleApprovedEmailToUser(details: {
               <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin: 28px 0 16px;">
                 <tr>
                   <td align="center">
-                    <a href="${portalUrl}" target="_blank" style="display: inline-block; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 14px 34px; border-radius: 9999px; box-shadow: 0 4px 14px -1px rgba(22, 163, 74, 0.4); text-align: center;">
-                      Explore Discourses Now &rarr;
-                    </a>
+                      <a href="${portalUrl}" target="_blank" style="display: inline-block; background: linear-gradient(135deg, #16a34a 0%, #15803d 100%); color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 14px 34px; border-radius: 9999px; box-shadow: 0 4px 14px -1px rgba(22, 163, 74, 0.4); text-align: center;">
+                        Access ${escapeHtml(siteHost)} &rarr;
+                      </a>
                   </td>
                 </tr>
               </table>
@@ -349,7 +352,7 @@ export async function sendRoleApprovedEmailToUser(details: {
     await transporter.sendMail({
       from: FROM_EMAIL,
       to: details.recipientEmail,
-      subject: `Your Role Access Has Been Approved: ${details.approvedRoleName}`,
+      subject: `Your ${details.approvedRoleName} Request Has Been Approved — ${siteName}`,
       html,
     });
 
