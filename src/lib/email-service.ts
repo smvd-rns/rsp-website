@@ -1,24 +1,97 @@
+import { setDefaultResultOrder } from "dns";
 import nodemailer from "nodemailer";
 import pool from "@/lib/db";
 
-const getTransporter = () => {
+// Force Node to prefer IPv4 DNS resolution (avoids broken IPv6 routing on hosting droplets)
+setDefaultResultOrder("ipv4first");
+
+const stripQuotes = (val?: string) => (val || "").trim().replace(/^"|"$/g, "");
+
+const getTransporter = (override?: { port?: number; secure?: boolean }) => {
+  const host = stripQuotes(process.env.SMTP_HOST) || "smtp.gmail.com";
+  const user = stripQuotes(process.env.SMTP_USER) || "manager@voicepune.com";
+  const pass = stripQuotes(process.env.SMTP_PASS);
+
+  if (!override && host.includes("gmail")) {
+    return nodemailer.createTransport({
+      service: "gmail",
+      connectionTimeout: 15000,
+      greetingTimeout: 15000,
+      socketTimeout: 15000,
+      auth: { user, pass },
+    });
+  }
+
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: Number(process.env.SMTP_PORT || 587),
-    secure: process.env.SMTP_SECURE === "true",
-    connectionTimeout: 10000,
-    greetingTimeout: 10000,
+    host,
+    port: override?.port ?? Number(stripQuotes(process.env.SMTP_PORT) || 587),
+    secure: override?.secure ?? stripQuotes(process.env.SMTP_SECURE) === "true",
+    connectionTimeout: 15000,
+    greetingTimeout: 15000,
     socketTimeout: 15000,
-    auth: {
-      user: process.env.SMTP_USER || "manager@voicepune.com",
-      pass: process.env.SMTP_PASS || "",
-    },
+    auth: { user, pass },
   });
 };
 
 const FROM_EMAIL =
-  process.env.SMTP_FROM_EMAIL ||
+  stripQuotes(process.env.SMTP_FROM_EMAIL) ||
   '"Radheshyam Das Media" <manager@voicepune.com>';
+
+const RESEND_FROM_EMAIL =
+  process.env.RESEND_FROM_EMAIL || "RSP Admin <noreply@radheshyamdas.com>";
+
+/**
+ * Unified email delivery: uses Resend HTTPS API when RESEND_API_KEY is set
+ * (avoids DigitalOcean outbound SMTP port blocks), otherwise falls back to SMTP
+ * with automatic port 465 retry on 587 connection timeout.
+ */
+async function deliverEmail(options: {
+  to: string | string[];
+  subject: string;
+  html: string;
+}) {
+  if (process.env.RESEND_API_KEY) {
+    const { Resend } = await import("resend");
+    const resend = new Resend(process.env.RESEND_API_KEY);
+    const recipients = Array.isArray(options.to) ? options.to : [options.to];
+    const result = await resend.emails.send({
+      from: RESEND_FROM_EMAIL,
+      to: recipients,
+      subject: options.subject,
+      html: options.html,
+    });
+    if (result.error) {
+      throw new Error(result.error.message || "Resend email delivery failed");
+    }
+    return result;
+  }
+
+  try {
+    const transporter = getTransporter();
+    return await transporter.sendMail({
+      from: FROM_EMAIL,
+      to: options.to,
+      subject: options.subject,
+      html: options.html,
+    });
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : String(err);
+    const configuredPort = Number(process.env.SMTP_PORT || 587);
+    if (
+      configuredPort !== 465 &&
+      (msg.toLowerCase().includes("timeout") || msg.includes("ETIMEDOUT"))
+    ) {
+      const fallbackTransporter = getTransporter({ port: 465, secure: true });
+      return fallbackTransporter.sendMail({
+        from: FROM_EMAIL,
+        to: options.to,
+        subject: options.subject,
+        html: options.html,
+      });
+    }
+    throw err;
+  }
+}
 
 const SITE_URL =
   process.env.NEXT_PUBLIC_APP_URL ||
@@ -72,7 +145,6 @@ export async function sendNewRoleRequestEmailToAdmins(details: {
       return;
     }
 
-    const transporter = getTransporter();
     const adminUrl = `${SITE_URL.replace(/\/+$/, "")}/admin/users?tab=requests`;
     const roleLabel =
       details.requestedRoleName || details.ashram || "Elevated Access";
@@ -201,8 +273,7 @@ export async function sendNewRoleRequestEmailToAdmins(details: {
 </html>
     `;
 
-    await transporter.sendMail({
-      from: FROM_EMAIL,
+    await deliverEmail({
       to: adminEmails,
       subject: `Approval Needed: ${details.userName} requested ${roleLabel} access`,
       html,
@@ -232,12 +303,11 @@ export async function sendRoleApprovedEmailToUser(details: {
       return { sent: false, error: "Invalid recipient email" };
     }
 
-    if (!process.env.SMTP_PASS) {
-      console.warn("[EmailService] SMTP_PASS is not configured in environment.");
-      return { sent: false, error: "SMTP_PASS is not configured on server" };
+    if (!process.env.RESEND_API_KEY && !process.env.SMTP_PASS) {
+      console.warn("[EmailService] Neither RESEND_API_KEY nor SMTP_PASS is configured.");
+      return { sent: false, error: "Neither RESEND_API_KEY nor SMTP_PASS is configured on server" };
     }
 
-    const transporter = getTransporter();
     const portalUrl = SITE_URL.replace(/\/+$/, "");
     const siteHost = portalUrl.replace(/^https?:\/\//, "");
     const siteName = "Radheshyam Das Spiritual Discourses";
@@ -357,8 +427,7 @@ export async function sendRoleApprovedEmailToUser(details: {
 </html>
     `;
 
-    await transporter.sendMail({
-      from: FROM_EMAIL,
+    await deliverEmail({
       to: details.recipientEmail,
       subject: `Your ${details.approvedRoleName} Request Has Been Approved — ${siteName}`,
       html,
@@ -383,11 +452,5 @@ export async function sendSystemEmail(options: {
   subject: string;
   html: string;
 }) {
-  const transporter = getTransporter();
-  return transporter.sendMail({
-    from: FROM_EMAIL,
-    to: options.to,
-    subject: options.subject,
-    html: options.html,
-  });
+  return deliverEmail(options);
 }
