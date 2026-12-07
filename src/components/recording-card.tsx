@@ -387,10 +387,10 @@ export const RecordingCard = ({
     >
       <AlertDialogContent
         onClick={(e) => e.stopPropagation()}
-        className="rounded-2xl border border-border/80 sm:max-w-md"
+        className="rounded-2xl border border-border/80 sm:max-w-md overflow-hidden"
       >
-        <AlertDialogHeader>
-          <div className="flex items-center gap-3 mb-1">
+        <AlertDialogHeader className="min-w-0 w-full place-items-start text-left">
+          <div className="flex items-center gap-3 mb-1 min-w-0 w-full">
             <div className="w-10 h-10 rounded-xl bg-destructive/10 text-destructive flex items-center justify-center shrink-0 border border-destructive/20 shadow-2xs">
               <Trash2 className="w-5 h-5" />
             </div>
@@ -398,15 +398,15 @@ export const RecordingCard = ({
               Move to Trash?
             </AlertDialogTitle>
           </div>
-          <AlertDialogDescription className="text-xs text-muted-foreground pt-1">
+          <AlertDialogDescription className="text-xs text-muted-foreground pt-1 text-left">
             Are you sure you want to move this recording to trash? It will no longer appear on public pages, but you can restore it anytime from the Admin Trash &amp; Archive portal.
           </AlertDialogDescription>
-          <div className="mt-3 p-3 rounded-xl bg-muted/40 border border-border/60 text-xs font-medium text-foreground flex items-center gap-2.5">
+          <div className="mt-3 p-3 rounded-xl bg-muted/40 border border-border/60 text-xs font-medium text-foreground flex items-center gap-2.5 min-w-0 w-full">
             <Music className="w-4 h-4 text-primary shrink-0" />
             <span className="truncate">{rec.name}</span>
           </div>
         </AlertDialogHeader>
-        <AlertDialogFooter className="mt-4 gap-2 sm:gap-0">
+        <AlertDialogFooter className="mt-2 gap-2 sm:gap-2">
           <AlertDialogCancel
             disabled={isTrashing}
             onClick={(e) => {
