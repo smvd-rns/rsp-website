@@ -48,5 +48,11 @@ export async function GET(
     // Fall through to default artwork redirect
   }
 
-  return NextResponse.redirect(new URL("/rsp.webp", request.url), 302);
+  return new NextResponse(null, {
+    status: 302,
+    headers: {
+      Location: "/rsp.webp",
+      "Cache-Control": "no-store",
+    },
+  });
 }

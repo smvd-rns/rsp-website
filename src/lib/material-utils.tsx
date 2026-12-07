@@ -432,6 +432,8 @@ export const extractGoogleDriveConfirmUrl = (html: string): string | null => {
 export const getMaterialIcon = (mat: Material) => {
   const isLink = isMaterialLink(mat.uri);
   const lowerName = mat.name.toLowerCase();
+  const lowerType = (mat.type || "").toLowerCase();
+  const ext = getMaterialExtension(mat);
 
   if (isLink) {
     return <ExternalLink className="w-3 h-3 text-muted-foreground shrink-0" />;
@@ -442,8 +444,25 @@ export const getMaterialIcon = (mat: Material) => {
   if (lowerName.includes("student") || lowerName.includes("handout")) {
     return <BookOpen className="w-3 h-3 text-primary shrink-0" />;
   }
-  if (lowerName.includes("ppt")) {
+  if (
+    ext === ".ppt" ||
+    ext === ".pptx" ||
+    lowerName.includes("ppt") ||
+    lowerType.includes("presentation") ||
+    lowerType.includes("powerpoint")
+  ) {
     return <Presentation className="w-3 h-3 text-primary shrink-0" />;
+  }
+  if (ext === ".pdf" || lowerType.includes("pdf")) {
+    return <FileText className="w-3 h-3 text-red-500 shrink-0" />;
+  }
+  if (
+    ext === ".doc" ||
+    ext === ".docx" ||
+    lowerType.includes("word") ||
+    lowerType.includes("document")
+  ) {
+    return <FileText className="w-3 h-3 text-blue-500 shrink-0" />;
   }
   return <FileText className="w-3 h-3 text-muted-foreground shrink-0" />;
 };

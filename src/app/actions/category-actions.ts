@@ -317,7 +317,7 @@ export const deleteCategoryWithContents = async (
 
   // 1. Fetch category
   const res = await query(
-    "SELECT id, name, path, url_path, gdriveid, videogdriveid FROM rsp.categories WHERE id = $1 LIMIT 1;",
+    "SELECT * FROM rsp.categories WHERE id = $1 LIMIT 1;",
     [id],
   );
   const category = res.rows[0];
@@ -327,20 +327,54 @@ export const deleteCategoryWithContents = async (
 
   // 2. Fetch all descendant categories
   const descRes = await query(
-    "SELECT id, name, path, url_path, gdriveid, videogdriveid FROM rsp.categories WHERE url_path = $1 OR url_path LIKE $2;",
-    [category.url_path, `${ category.url_path }.% `],
+    "SELECT * FROM rsp.categories WHERE url_path = $1 OR url_path LIKE $2;",
+    [category.url_path, `${category.url_path}.%`],
   );
   const allCategoryIds = descRes.rows.map((r) => Number(r.id));
 
   // 3. Fetch all recordings in these categories
   const recRes = await query(
-    "SELECT id, name, gdriveid, videogdriveid FROM rsp.recordings WHERE parentid = ANY($1::bigint[]);",
+    "SELECT * FROM rsp.recordings WHERE parentid = ANY($1::bigint[]);",
     [allCategoryIds],
   );
   const allRecordingIds = recRes.rows.map((r) => Number(r.id));
 
   if (options.permanent) {
-    // Permanent Deletion: delete recordings, materials, metadata, categories
+    let matRows: Record<string, unknown>[] = [];
+    if (allRecordingIds.length > 0) {
+      const mRes = await query(
+        "SELECT * FROM rsp.materials WHERE recordingid = ANY($1::bigint[]);",
+        [allRecordingIds],
+      );
+      matRows = mRes.rows;
+    }
+
+    // Move Google Drive folders to CVMS/trash & archive snapshot BEFORE deleting DB rows
+    try {
+      const { deleteCategoryPermanently } = await import(
+        "@/lib/upload-service"
+      );
+      await deleteCategoryPermanently(
+        id,
+        {
+          folderId: (category.gdriveid as string | null) ?? null,
+          videoFolderId: (category.videogdriveid as string | null) ?? null,
+        },
+        {
+          category,
+          descendants: descRes.rows.filter((r) => Number(r.id) !== id),
+          recordings: recRes.rows,
+          materials: matRows,
+        },
+      );
+    } catch (gdriveErr) {
+      console.warn(
+        "Failed to archive/move category Google Drive folders:",
+        gdriveErr,
+      );
+    }
+
+    // Permanent Deletion in DB: delete recordings, materials, metadata, categories
     if (allRecordingIds.length > 0) {
       await query(
         "DELETE FROM rsp.materials WHERE recordingid = ANY($1::bigint[]);",
@@ -354,18 +388,6 @@ export const deleteCategoryWithContents = async (
     await query("DELETE FROM rsp.categories WHERE id = ANY($1::bigint[]);", [
       allCategoryIds,
     ]);
-
-    try {
-      const { deleteCategoryPermanently } = await import(
-        "@/lib/upload-service"
-      );
-      await deleteCategoryPermanently(id);
-    } catch (gdriveErr) {
-      console.warn(
-        "Failed to permanently delete category Google Drive folders:",
-        gdriveErr,
-      );
-    }
   } else {
     // Soft Delete (Move to Trash)
     const trashRes = await query(

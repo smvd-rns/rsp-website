@@ -51,6 +51,6 @@ describe("GET /api/drive-image/[id]", () => {
     });
 
     expect(res.status).toBe(302);
-    expect(res.headers.get("Location")).toBe("http://localhost:3000/rsp.webp");
+    expect(res.headers.get("Location")).toBe("/rsp.webp");
   });
 });

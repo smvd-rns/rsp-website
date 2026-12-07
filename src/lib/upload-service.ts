@@ -2,11 +2,14 @@ import { query } from "./db";
 import {
   createDriveResumableUploadSession,
   deleteDriveItemDirect,
+  getCategoryNameSegments,
   getOrCreateAudioRootFolder,
   getOrCreateImagesFolder,
   getOrCreateQueryAttachmentsFolder,
   getOrCreateVideoRootFolder,
+  getRecordingRecFolderId,
   moveFileToFolder,
+  moveItemToTrashPath,
   renameDriveItem,
   resolveCategoryDualFolderIds,
   resolveRecordingDualFolderIds,
@@ -489,17 +492,7 @@ export const processRecordingUploads = async (
 
 export const trashCategory = async (id: number) => {
   if (isGoogleDriveDirectEnabled()) {
-    try {
-      const { folderId, videoFolderId } =
-        await resolveCategoryDualFolderIds(id);
-      if (folderId) await trashDriveItemDirect(folderId);
-      if (videoFolderId) await trashDriveItemDirect(videoFolderId);
-    } catch (err) {
-      console.warn(
-        `[upload-service] Failed to trash category dual folders ${id}:`,
-        err,
-      );
-    }
+    // Soft-delete keeps the folder in its original Google Drive location
     return { success: true };
   }
 
@@ -511,17 +504,6 @@ export const trashCategory = async (id: number) => {
 
 export const untrashCategory = async (id: number) => {
   if (isGoogleDriveDirectEnabled()) {
-    try {
-      const { folderId, videoFolderId } =
-        await resolveCategoryDualFolderIds(id);
-      if (folderId) await untrashDriveItemDirect(folderId);
-      if (videoFolderId) await untrashDriveItemDirect(videoFolderId);
-    } catch (err) {
-      console.warn(
-        `[upload-service] Failed to untrash category dual folders ${id}:`,
-        err,
-      );
-    }
     return { success: true };
   }
 
@@ -589,61 +571,230 @@ export const deleteDriveFolder = async (
   });
 };
 
+export interface TrashArchiveRow {
+  id: number;
+  entity_type: "recording" | "category";
+  original_id: number;
+  title: string;
+  original_category_id: number | null;
+  original_path_names: string[];
+  drive_folder_id: string | null;
+  drive_file_ids: string[];
+  payload: Record<string, unknown>;
+  archived_at: string;
+}
+
+export const ensureTrashArchiveTable = async (): Promise<void> => {
+  await query(`
+    CREATE TABLE IF NOT EXISTS rsp.trash_archive (
+      id BIGSERIAL PRIMARY KEY,
+      entity_type TEXT NOT NULL,
+      original_id BIGINT NOT NULL,
+      title TEXT NOT NULL,
+      original_category_id BIGINT,
+      original_path_names TEXT[] NOT NULL DEFAULT '{}',
+      drive_folder_id TEXT,
+      drive_file_ids TEXT[] NOT NULL DEFAULT '{}',
+      payload JSONB NOT NULL,
+      archived_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+    );
+  `);
+};
+
 export const deleteCategoryPermanently = async (
   id: number,
+  preResolvedFolders?: { folderId?: string | null; videoFolderId?: string | null },
+  archiveContext?: {
+    category?: Record<string, unknown>;
+    descendants?: Record<string, unknown>[];
+    recordings?: Record<string, unknown>[];
+    materials?: Record<string, unknown>[];
+  },
 ): Promise<{ success: boolean }> => {
+  const catRow =
+    archiveContext?.category ||
+    (
+      await query(
+        "SELECT * FROM rsp.categories WHERE id = $1 LIMIT 1;",
+        [id],
+      )
+    ).rows[0];
+
+  const origParentId = catRow?.parentid ? Number(catRow.parentid) : null;
+  const pathSegments =
+    origParentId && origParentId > 1
+      ? await getCategoryNameSegments(origParentId)
+      : [];
+
+  let movedFolderId: string | null = preResolvedFolders?.folderId || (catRow?.gdriveid as string | null) || null;
+  const movedExtraIds: string[] = [];
+  const videoFolderId = preResolvedFolders?.videoFolderId || (catRow?.videogdriveid as string | null) || null;
+
   if (isGoogleDriveDirectEnabled()) {
     try {
-      const { folderId, videoFolderId } =
-        await resolveCategoryDualFolderIds(id);
-      if (folderId) await deleteDriveItemDirect(folderId);
-      if (videoFolderId) await deleteDriveItemDirect(videoFolderId);
+      if (!movedFolderId) {
+        const resolved = await resolveCategoryDualFolderIds(id);
+        movedFolderId = resolved.folderId || null;
+      }
+      if (movedFolderId) {
+        await moveItemToTrashPath(movedFolderId, pathSegments);
+      }
+      if (videoFolderId) {
+        await moveItemToTrashPath(videoFolderId, pathSegments);
+        movedExtraIds.push(videoFolderId);
+      }
     } catch (err) {
       console.warn(
-        `[upload-service] Failed to permanently delete category dual folders ${id}:`,
+        `[upload-service] Failed to move category ${id} folders to CVMS/trash:`,
         err,
       );
     }
-    return { success: true };
   }
 
-  return callUploadService<{ success: boolean }>(`/api/categories/${id}`, {
-    method: "DELETE",
-  });
+  if (catRow) {
+    try {
+      await ensureTrashArchiveTable();
+      await query(
+        `INSERT INTO rsp.trash_archive (
+           entity_type, original_id, title, original_category_id, original_path_names, drive_folder_id, drive_file_ids, payload
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb);`,
+        [
+          "category",
+          id,
+          String(catRow.name || `Category ${id}`),
+          origParentId,
+          pathSegments,
+          movedFolderId,
+          movedExtraIds,
+          JSON.stringify({
+            category: catRow,
+            descendants: archiveContext?.descendants || [],
+            recordings: archiveContext?.recordings || [],
+            materials: archiveContext?.materials || [],
+          }),
+        ],
+      );
+    } catch (err) {
+      console.warn(`[upload-service] Failed to archive category ${id}:`, err);
+    }
+  }
+
+  if (!isGoogleDriveDirectEnabled()) {
+    try {
+      await callUploadService<{ success: boolean }>(`/api/categories/${id}`, {
+        method: "DELETE",
+      });
+    } catch {
+      // ignore
+    }
+  }
+
+  return { success: true };
 };
 
 export const deleteRecordingPermanently = async (
   id: number,
 ): Promise<{ success: boolean }> => {
-  // 1. Fetch recording info and materials
+  // 1. Fetch full recording info and materials
   const recRes = await query(
-    "SELECT id, gdriveid, videogdriveid FROM rsp.recordings WHERE id = $1 LIMIT 1;",
+    "SELECT * FROM rsp.recordings WHERE id = $1 LIMIT 1;",
     [id],
   );
   const rec = recRes.rows[0];
 
   const matRes = await query(
-    "SELECT id, gdriveid FROM rsp.materials WHERE recordingid = $1;",
+    "SELECT * FROM rsp.materials WHERE recordingid = $1;",
     [id],
   );
 
-  // 2. Delete Drive files if direct Google Drive is enabled
-  if (isGoogleDriveDirectEnabled()) {
+  // Extract original category ID from comment ('orig_parentid:123;...') or parentid
+  const commentStr = String(rec?.comment || "");
+  const origMatch = commentStr.match(/^orig_parentid:(\d+);?/);
+  const origCatId = origMatch
+    ? Number(origMatch[1])
+    : rec?.parentid && Number(rec.parentid) > 1
+      ? Number(rec.parentid)
+      : null;
+  const pathSegments = origCatId
+    ? await getCategoryNameSegments(origCatId)
+    : [];
+
+  let movedRecFolderId: string | null = null;
+  const movedFileIds: string[] = [];
+
+  // 2. Move rec_* folder (or individual files) into CVMS/trash/<original_path>
+  if (isGoogleDriveDirectEnabled() && rec) {
     try {
-      if (rec?.gdriveid) await deleteDriveItemDirect(rec.gdriveid);
-      if (rec?.videogdriveid) await deleteDriveItemDirect(rec.videogdriveid);
-      for (const m of matRes.rows) {
-        if (m.gdriveid) await deleteDriveItemDirect(m.gdriveid);
+      if (rec.gdriveid) {
+        movedRecFolderId = await getRecordingRecFolderId(String(rec.gdriveid));
+      }
+      if (movedRecFolderId) {
+        await moveItemToTrashPath(movedRecFolderId, pathSegments);
+      } else {
+        const idsToMove = new Set<string>();
+        if (rec.gdriveid) idsToMove.add(String(rec.gdriveid));
+        if (rec.audioid && String(rec.audioid) !== String(rec.gdriveid)) {
+          idsToMove.add(String(rec.audioid));
+        }
+        for (const m of matRes.rows) {
+          if (m.gdriveid) idsToMove.add(String(m.gdriveid));
+        }
+        for (const fid of idsToMove) {
+          await moveItemToTrashPath(fid, pathSegments);
+          movedFileIds.push(fid);
+        }
+      }
+      if (rec.videogdriveid) {
+        const vidFolderId = await getRecordingRecFolderId(
+          String(rec.videogdriveid),
+        );
+        if (vidFolderId) {
+          await moveItemToTrashPath(vidFolderId, pathSegments);
+          movedFileIds.push(vidFolderId);
+        } else {
+          await moveItemToTrashPath(String(rec.videogdriveid), pathSegments);
+          movedFileIds.push(String(rec.videogdriveid));
+        }
       }
     } catch (gdriveErr) {
       console.warn(
-        `[upload-service] Failed to delete drive files for recording ${id}:`,
+        `[upload-service] Failed to move recording ${id} files to CVMS/trash:`,
         gdriveErr,
       );
     }
   }
 
-  // 3. Delete from database
+  // 3. Save snapshot into rsp.trash_archive so it can be restored later
+  if (rec) {
+    try {
+      await ensureTrashArchiveTable();
+      await query(
+        `INSERT INTO rsp.trash_archive (
+           entity_type, original_id, title, original_category_id, original_path_names, drive_folder_id, drive_file_ids, payload
+         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb);`,
+        [
+          "recording",
+          id,
+          String(rec.name || `Recording ${id}`),
+          origCatId,
+          pathSegments,
+          movedRecFolderId,
+          movedFileIds,
+          JSON.stringify({
+            recording: rec,
+            materials: matRes.rows,
+          }),
+        ],
+      );
+    } catch (archErr) {
+      console.warn(
+        `[upload-service] Failed to archive recording ${id}:`,
+        archErr,
+      );
+    }
+  }
+
+  // 4. Remove from active recordings/materials tables
   await query("DELETE FROM rsp.materials WHERE recordingid = $1;", [id]);
   await query("DELETE FROM rsp.recordings WHERE id = $1;", [id]);
 
@@ -660,6 +811,243 @@ export const deleteRecordingPermanently = async (
   return { success: true };
 };
 
+export const listTrashArchiveItems = async (): Promise<TrashArchiveRow[]> => {
+  await ensureTrashArchiveTable();
+  const res = await query(
+    "SELECT * FROM rsp.trash_archive ORDER BY archived_at DESC, id DESC LIMIT 200;",
+  );
+  return res.rows.map((r) => ({
+    id: Number(r.id),
+    entity_type: r.entity_type as "recording" | "category",
+    original_id: Number(r.original_id),
+    title: String(r.title || ""),
+    original_category_id: r.original_category_id
+      ? Number(r.original_category_id)
+      : null,
+    original_path_names: Array.isArray(r.original_path_names)
+      ? r.original_path_names
+      : [],
+    drive_folder_id: (r.drive_folder_id as string) || null,
+    drive_file_ids: Array.isArray(r.drive_file_ids) ? r.drive_file_ids : [],
+    payload: (r.payload as Record<string, unknown>) || {},
+    archived_at: r.archived_at
+      ? new Date(String(r.archived_at)).toISOString()
+      : new Date().toISOString(),
+  }));
+};
+
+export const restoreTrashArchiveItem = async (
+  archiveId: number,
+): Promise<{ success: boolean }> => {
+  await ensureTrashArchiveTable();
+  const res = await query(
+    "SELECT * FROM rsp.trash_archive WHERE id = $1 LIMIT 1;",
+    [archiveId],
+  );
+  const item = res.rows[0];
+  if (!item) {
+    throw new Error("Archived item not found.");
+  }
+
+  const payload = (item.payload || {}) as Record<string, unknown>;
+  const origCatId = item.original_category_id
+    ? Number(item.original_category_id)
+    : null;
+
+  // Move Drive folder/files back to original category folder
+  if (isGoogleDriveDirectEnabled() && origCatId) {
+    try {
+      const { folderId } = await resolveCategoryDualFolderIds(origCatId);
+      if (item.drive_folder_id && folderId) {
+        await moveFileToFolder(String(item.drive_folder_id), folderId);
+      }
+      if (Array.isArray(item.drive_file_ids)) {
+        for (const fid of item.drive_file_ids) {
+          if (fid && folderId) {
+            await moveFileToFolder(String(fid), folderId).catch(() => {});
+          }
+        }
+      }
+    } catch (err) {
+      console.warn(
+        `[upload-service] Could not move Drive item back for archive ${archiveId}:`,
+        err,
+      );
+    }
+  }
+
+  if (item.entity_type === "recording") {
+    const rec = (payload.recording || {}) as Record<string, unknown>;
+    const mats = Array.isArray(payload.materials)
+      ? (payload.materials as Record<string, unknown>[])
+      : [];
+
+    const cleanedComment = String(rec.comment || "").replace(
+      /^orig_parentid:\d+;?/,
+      "",
+    );
+    const restoreParentId = origCatId || 1;
+
+    await query(
+      `INSERT INTO rsp.recordings (
+         id, name, path, recdatetime, language, venue, speaker, audioid, videoid, orderind, parentid, gdriveid, videogdriveid, comment, allowed_roles
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+       ON CONFLICT (id) DO UPDATE SET parentid = EXCLUDED.parentid, comment = EXCLUDED.comment;`,
+      [
+        Number(rec.id || item.original_id),
+        rec.name || item.title,
+        rec.path || "",
+        rec.recdatetime || null,
+        rec.language || null,
+        rec.venue || null,
+        rec.speaker || null,
+        rec.audioid || null,
+        rec.videoid || null,
+        Number(rec.orderind || 0),
+        restoreParentId,
+        rec.gdriveid || null,
+        rec.videogdriveid || null,
+        cleanedComment || null,
+        Array.isArray(rec.allowed_roles) ? rec.allowed_roles : [0],
+      ],
+    );
+
+    for (const m of mats) {
+      await query(
+        `INSERT INTO rsp.materials (id, name, recordingid, gdriveid, type, uri, size, allowed_roles)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (id) DO NOTHING;`,
+        [
+          Number(m.id),
+          m.name || "Material",
+          Number(rec.id || item.original_id),
+          m.gdriveid || null,
+          m.type || null,
+          m.uri || null,
+          m.size || null,
+          Array.isArray(m.allowed_roles) ? m.allowed_roles : [0],
+        ],
+      );
+    }
+  } else if (item.entity_type === "category") {
+    const cats = [
+      payload.category as Record<string, unknown>,
+      ...((payload.descendants as Record<string, unknown>[]) || []),
+    ].filter(Boolean);
+
+    for (const c of cats) {
+      const restoredUrl = String(c.url_path || "").replace(/^trash\./, "");
+      await query(
+        `INSERT INTO rsp.categories (id, name, img, image_url, path, url_path, orderind, parentid, gdriveid, videogdriveid, allowed_roles)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+         ON CONFLICT (id) DO UPDATE SET url_path = EXCLUDED.url_path, parentid = EXCLUDED.parentid;`,
+        [
+          Number(c.id),
+          c.name,
+          c.img ?? null,
+          c.image_url ?? null,
+          c.path || "",
+          restoredUrl || `cat-${c.id}`,
+          Number(c.orderind || 0),
+          c.parentid ?? origCatId ?? 0,
+          c.gdriveid ?? null,
+          c.videogdriveid ?? null,
+          Array.isArray(c.allowed_roles) ? c.allowed_roles : [0],
+        ],
+      );
+    }
+
+    const recs = Array.isArray(payload.recordings)
+      ? (payload.recordings as Record<string, unknown>[])
+      : [];
+    for (const r of recs) {
+      await query(
+        `INSERT INTO rsp.recordings (id, name, path, recdatetime, language, venue, speaker, audioid, videoid, orderind, parentid, gdriveid, videogdriveid, comment, allowed_roles)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)
+         ON CONFLICT (id) DO NOTHING;`,
+        [
+          Number(r.id),
+          r.name,
+          r.path || "",
+          r.recdatetime || null,
+          r.language || null,
+          r.venue || null,
+          r.speaker || null,
+          r.audioid || null,
+          r.videoid || null,
+          Number(r.orderind || 0),
+          Number(r.parentid || item.original_id),
+          r.gdriveid || null,
+          r.videogdriveid || null,
+          r.comment || null,
+          Array.isArray(r.allowed_roles) ? r.allowed_roles : [0],
+        ],
+      );
+    }
+
+    const mats = Array.isArray(payload.materials)
+      ? (payload.materials as Record<string, unknown>[])
+      : [];
+    for (const m of mats) {
+      await query(
+        `INSERT INTO rsp.materials (id, name, recordingid, gdriveid, type, uri, size, allowed_roles)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+         ON CONFLICT (id) DO NOTHING;`,
+        [
+          Number(m.id),
+          m.name || "Material",
+          Number(m.recordingid),
+          m.gdriveid || null,
+          m.type || null,
+          m.uri || null,
+          m.size || null,
+          Array.isArray(m.allowed_roles) ? m.allowed_roles : [0],
+        ],
+      );
+    }
+  }
+
+  await query("DELETE FROM rsp.trash_archive WHERE id = $1;", [archiveId]);
+  return { success: true };
+};
+
+export const moveTrashArchiveItemToDriveTrash = async (
+  archiveId: number,
+): Promise<{ success: boolean }> => {
+  await ensureTrashArchiveTable();
+  const res = await query(
+    "SELECT drive_folder_id, drive_file_ids FROM rsp.trash_archive WHERE id = $1 LIMIT 1;",
+    [archiveId],
+  );
+  const item = res.rows[0];
+  if (!item) {
+    throw new Error("Archived item not found.");
+  }
+
+  if (isGoogleDriveDirectEnabled()) {
+    try {
+      if (item.drive_folder_id) {
+        await trashDriveItemDirect(String(item.drive_folder_id));
+      }
+      if (Array.isArray(item.drive_file_ids)) {
+        for (const fid of item.drive_file_ids) {
+          if (fid) {
+            await trashDriveItemDirect(String(fid)).catch(() => {});
+          }
+        }
+      }
+    } catch (err) {
+      console.warn(
+        `[upload-service] Failed moving archive ${archiveId} to Google Drive Trash:`,
+        err,
+      );
+    }
+  }
+
+  await query("DELETE FROM rsp.trash_archive WHERE id = $1;", [archiveId]);
+  return { success: true };
+};
+
 export const clearTrashService = async (): Promise<ClearTrashResponse> => {
   // 1. Fetch and delete all recordings in trash (parentid = 1)
   const trashRecs = await query(
@@ -669,12 +1057,15 @@ export const clearTrashService = async (): Promise<ClearTrashResponse> => {
     await deleteRecordingPermanently(Number(r.id));
   }
 
-  // 2. Fetch and delete all categories in trash
+  // 2. Fetch and trash all categories in trash
   const trashCats = await query(
-    "SELECT id FROM rsp.categories WHERE (url_path = 'trash' OR url_path LIKE 'trash.%') AND id != 1;",
+    "SELECT id, gdriveid, videogdriveid FROM rsp.categories WHERE (url_path = 'trash' OR url_path LIKE 'trash.%') AND id != 1;",
   );
   for (const c of trashCats.rows) {
-    await deleteCategoryPermanently(Number(c.id));
+    await deleteCategoryPermanently(Number(c.id), {
+      folderId: c.gdriveid as string | null,
+      videoFolderId: c.videogdriveid as string | null,
+    });
   }
 
   if (!isGoogleDriveDirectEnabled()) {

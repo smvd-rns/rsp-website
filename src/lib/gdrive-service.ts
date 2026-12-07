@@ -11,6 +11,7 @@ let cachedAudioRootFolderId: string | null = null;
 let cachedVideoRootFolderId: string | null = null;
 let cachedImagesFolderId: string | null = null;
 let cachedQueryAttachmentsFolderId: string | null = null;
+let cachedTrashRootFolderId: string | null = null;
 
 /**
  * Obtain a fresh Google Drive access token using refresh token.
@@ -296,7 +297,9 @@ export const resolveCategoryDualFolderIds = async (
     const category = catRes.rows[0];
 
     if (!category) {
-      return { folderId: audioRootId, videoFolderId: videoRootId };
+      throw new Error(
+        `[gdrive-service] Category ${categoryId} not found; refusing to fall back to root folders.`,
+      );
     }
 
     // Fast-path: If the category already has active Google Drive folders tracked, reuse them directly
@@ -379,7 +382,7 @@ export const resolveCategoryDualFolderIds = async (
       `[gdrive-service] Error resolving dual folders for category ${categoryId}:`,
       err,
     );
-    return { folderId: audioRootId, videoFolderId: videoRootId };
+    throw err;
   }
 };
 
@@ -543,12 +546,40 @@ export const renameDriveItem = async (
   });
 };
 
+const assertNotProtectedRootFolder = async (itemId: string): Promise<void> => {
+  const protectedIds = new Set<string>();
+  for (const id of [
+    cachedCvmsFolderId,
+    cachedAudioRootFolderId,
+    cachedVideoRootFolderId,
+    cachedImagesFolderId,
+    cachedQueryAttachmentsFolderId,
+    cachedTrashRootFolderId,
+  ]) {
+    if (id) protectedIds.add(id);
+  }
+
+  try {
+    protectedIds.add(await getOrCreateAudioRootFolder());
+    protectedIds.add(await getOrCreateVideoRootFolder());
+  } catch {
+    // If root lookup fails, still enforce any cached IDs above
+  }
+
+  if (protectedIds.has(itemId)) {
+    throw new Error(
+      `[gdrive-service] Refusing to trash or delete protected root Google Drive folder: ${itemId}`,
+    );
+  }
+};
+
 /**
  * Trash an item in Google Drive.
  */
 export const trashDriveItemDirect = async (
   itemId: string,
 ): Promise<{ success: boolean }> => {
+  await assertNotProtectedRootFolder(itemId);
   await driveFetch(`/files/${itemId}?supportsAllDrives=true`, {
     method: "PATCH",
     body: JSON.stringify({ trashed: true }),
@@ -570,13 +601,114 @@ export const untrashDriveItemDirect = async (
 };
 
 /**
- * Permanently delete a file or folder in Google Drive.
+ * Find or create the 'trash' folder inside 'CVMS' (never hard-deletes).
+ */
+export const getOrCreateTrashRootFolder = async (): Promise<string> => {
+  if (cachedTrashRootFolderId) return cachedTrashRootFolderId;
+  const cvmsId = await getOrCreateCvmsFolder();
+  const folder = await ensureFolder("trash", cvmsId);
+  cachedTrashRootFolderId = folder.id;
+  return cachedTrashRootFolderId;
+};
+
+/**
+ * Resolves the human-readable category path segments for a categoryId
+ * (e.g. ['Daily Online Reading', 'Chaitanya Leela (Morning Reading)']).
+ */
+export const getCategoryNameSegments = async (
+  categoryId: number,
+): Promise<string[]> => {
+  if (!categoryId || categoryId <= 1) return [];
+  const catRes = await query(
+    "SELECT id, name, path FROM rsp.categories WHERE id = $1 LIMIT 1;",
+    [categoryId],
+  );
+  const category = catRes.rows[0];
+  if (!category) return [];
+
+  const ancestorIds = String(category.path || "")
+    .split(".")
+    .map((s) => Number.parseInt(s, 10))
+    .filter((n) => !Number.isNaN(n) && n > 1);
+
+  let ancestorNames: string[] = [];
+  if (ancestorIds.length > 0) {
+    const ancRes = await query(
+      "SELECT id, name FROM rsp.categories WHERE id = ANY($1::bigint[]);",
+      [ancestorIds],
+    );
+    const map = new Map(
+      ancRes.rows.map((a: { id: number | string; name: string }) => [
+        Number(a.id),
+        String(a.name),
+      ]),
+    );
+    ancestorNames = ancestorIds
+      .map((id) => map.get(id))
+      .filter((name): name is string => Boolean(name));
+  }
+
+  return [...ancestorNames, String(category.name)];
+};
+
+/**
+ * Ensures the mirrored path exists inside CVMS/trash/<segments...> and returns its folder ID.
+ */
+export const resolveTrashPathFolderId = async (
+  categorySegments: string[],
+): Promise<string> => {
+  let parent = await getOrCreateTrashRootFolder();
+  for (const seg of categorySegments) {
+    if (!seg) continue;
+    const folder = await ensureFolder(seg, parent);
+    parent = folder.id;
+  }
+  return parent;
+};
+
+/**
+ * Moves a Google Drive file or folder into CVMS/trash/<categorySegments...>
+ * without permanently deleting it.
+ */
+export const moveItemToTrashPath = async (
+  itemId: string,
+  categorySegments: string[],
+): Promise<{ targetFolderId: string }> => {
+  await assertNotProtectedRootFolder(itemId);
+  const targetFolderId = await resolveTrashPathFolderId(categorySegments);
+  await moveFileToFolder(itemId, targetFolderId);
+  return { targetFolderId };
+};
+
+/**
+ * Returns the parent folder ID of a Google Drive file if its parent is a 'rec_*' folder.
+ */
+export const getRecordingRecFolderId = async (
+  fileId: string,
+): Promise<string | null> => {
+  try {
+    const meta = await driveFetch<{ parents?: string[] }>(
+      `/files/${fileId}?fields=parents&supportsAllDrives=true`,
+    );
+    const parentId = meta.parents?.[0];
+    if (!parentId) return null;
+    const parentMeta = await driveFetch<{ id?: string; name?: string }>(
+      `/files/${parentId}?fields=id,name&supportsAllDrives=true`,
+    );
+    if (parentMeta.name?.startsWith("rec_")) {
+      return parentMeta.id || null;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+/**
+ * Move a file or folder to Google Drive Trash (never hard-delete via DELETE).
  */
 export const deleteDriveItemDirect = async (
   itemId: string,
 ): Promise<{ success: boolean }> => {
-  await driveFetch(`/files/${itemId}?supportsAllDrives=true`, {
-    method: "DELETE",
-  });
-  return { success: true };
+  return trashDriveItemDirect(itemId);
 };

@@ -5,6 +5,10 @@ import { query } from "@/lib/db";
 import {
   clearTrashService,
   deleteRecordingPermanently,
+  listTrashArchiveItems,
+  moveTrashArchiveItemToDriveTrash,
+  restoreTrashArchiveItem,
+  type TrashArchiveRow,
 } from "@/lib/upload-service";
 import type { Category, EnrichedRecording } from "@/types";
 
@@ -13,6 +17,7 @@ import { deleteCategoryWithContents } from "./category-actions";
 export const getTrashDataAction = async (): Promise<{
   categories: Category[];
   recordings: EnrichedRecording[];
+  archiveItems: TrashArchiveRow[];
   initialized: boolean;
 }> => {
   await verifyAdmin();
@@ -133,9 +138,17 @@ export const getTrashDataAction = async (): Promise<{
     } as unknown as EnrichedRecording;
   });
 
+  let archiveItems: TrashArchiveRow[] = [];
+  try {
+    archiveItems = await listTrashArchiveItems();
+  } catch {
+    archiveItems = [];
+  }
+
   return {
     categories,
     recordings,
+    archiveItems,
     initialized: true,
   };
 };
@@ -161,4 +174,14 @@ export const clearTrashAction = async () => {
   await verifyAdmin();
 
   return clearTrashService();
+};
+
+export const restoreArchiveItemAction = async (archiveId: number) => {
+  await verifyAdmin();
+  return restoreTrashArchiveItem(archiveId);
+};
+
+export const moveArchiveItemToDriveTrashAction = async (archiveId: number) => {
+  await verifyAdmin();
+  return moveTrashArchiveItemToDriveTrash(archiveId);
 };

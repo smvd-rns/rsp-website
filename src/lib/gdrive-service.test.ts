@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { query } from "./db";
 import {
+  deleteDriveItemDirect,
   moveFileToFolder,
+  resolveCategoryDualFolderIds,
   resolveRecordingDualFolderIds,
 } from "./gdrive-service";
 
@@ -156,5 +158,63 @@ describe("gdrive-service", () => {
           u.includes("removeParents=old-cat"),
       ),
     ).toBe(true);
+  });
+
+  it("throws instead of returning root folders when category is missing", async () => {
+    const mockQuery = vi.mocked(query);
+    mockQuery.mockResolvedValueOnce({ rows: [] } as never);
+
+    vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com/token")) {
+        return new Response(
+          JSON.stringify({ access_token: "tok", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      return new Response(
+        JSON.stringify({ files: [{ id: "root-id", name: "root" }] }),
+        { status: 200 },
+      );
+    });
+
+    await expect(resolveCategoryDualFolderIds(99999)).rejects.toThrow(
+      "Category 99999 not found",
+    );
+  });
+
+  it("moves item to Drive Trash on deleteDriveItemDirect and refuses root folders", async () => {
+    const fetchSpy = vi
+      .spyOn(global, "fetch")
+      .mockImplementation(async (input) => {
+        const url = String(input);
+        if (url.includes("oauth2.googleapis.com/token")) {
+          return new Response(
+            JSON.stringify({ access_token: "tok", expires_in: 3600 }),
+            { status: 200 },
+          );
+        }
+        if (url.includes("q=")) {
+          return new Response(
+            JSON.stringify({ files: [{ id: "root-id", name: "root" }] }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ id: "file-123", trashed: true }), {
+          status: 200,
+        });
+      });
+
+    await expect(deleteDriveItemDirect("root-id")).rejects.toThrow(
+      "Refusing to trash or delete protected root Google Drive folder",
+    );
+
+    const res = await deleteDriveItemDirect("file-123");
+    expect(res).toEqual({ success: true });
+    const filePatch = fetchSpy.mock.calls.find((c) =>
+      String(c[0]).includes("/files/file-123"),
+    );
+    expect(filePatch?.[1]?.method).toBe("PATCH");
+    expect(filePatch?.[1]?.body).toBe(JSON.stringify({ trashed: true }));
   });
 });

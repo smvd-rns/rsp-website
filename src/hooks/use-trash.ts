@@ -23,7 +23,7 @@ export const useTrashPage = () =>
       }
 
       const db = await getDB();
-      if (!db) return { categories: [], recordings: [], initialized: true };
+      if (!db) return { categories: [], recordings: [], archiveItems: [], initialized: true };
 
       const [allCategories, allRecordings] = await Promise.all([
         db.getAll(STORE.CATEGORIES) as Promise<Category[]>,
@@ -34,7 +34,7 @@ export const useTrashPage = () =>
         (c) => c.url_path === "trash" || c.id === 1,
       );
       if (!trashCat) {
-        return { categories: [], recordings: [], initialized: true };
+        return { categories: [], recordings: [], archiveItems: [], initialized: true };
       }
 
       const trashCategories = allCategories
@@ -52,6 +52,7 @@ export const useTrashPage = () =>
       return {
         categories: trashCategories,
         recordings: trashRecordings,
+        archiveItems: [],
         initialized: true,
       };
     },
