@@ -11,7 +11,7 @@ export const AboutHero = () => {
             {/* Mobile Portrait */}
             <div className="about-hero-mobile-avatar reveal-blur">
               <img
-                src="https://lh3.googleusercontent.com/d/1O80a5yBfDyVcIcvN3xg4wQ5kC03quRt2"
+                src="/api/drive-image/1O80a5yBfDyVcIcvN3xg4wQ5kC03quRt2?s=400"
                 alt="Radheshyam Das"
                 width={200}
                 height={200}

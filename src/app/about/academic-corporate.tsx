@@ -13,7 +13,7 @@ export const AcademicCorporate = () => {
           <div className="about-collage-grid">
             <div className="about-collage-card-main reveal-3d">
               <img
-                src="https://lh3.googleusercontent.com/d/10AOjH1NOwY0oWFkkS5fZclmRlviAM7SF"
+                src="/api/drive-image/10AOjH1NOwY0oWFkkS5fZclmRlviAM7SF?s=800"
                 alt="Academic Lectures at Universities"
                 width={800}
                 height={500}
@@ -47,7 +47,7 @@ export const AcademicCorporate = () => {
                 ].map((logo) => (
                   <img
                     key={logo.name}
-                    src={`https://lh3.googleusercontent.com/d/${logo.id}`}
+                    src={`/api/drive-image/${logo.id}?s=400`}
                     alt={logo.name}
                     className="about-academic-logo-img"
                     loading="lazy"
@@ -95,7 +95,7 @@ export const AcademicCorporate = () => {
 
             <div className="about-collage-card-main reveal-3d">
               <img
-                src="https://lh3.googleusercontent.com/d/1TxJjw3uM8TrVckyQqnt_kZ5RBmBNZfZ4"
+                src="/api/drive-image/1TxJjw3uM8TrVckyQqnt_kZ5RBmBNZfZ4?s=800"
                 alt="Corporate Training Seminar"
                 width={800}
                 height={500}

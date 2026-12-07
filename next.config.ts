@@ -134,7 +134,7 @@ const nextConfig: NextConfig = {
                 "'self'",
                 "data:",
                 "blob:",
-                "https://lh3.googleusercontent.com",
+                "https://*.googleusercontent.com",
                 "https://*.ytimg.com",
                 "https://i.ytimg.com",
                 "https://img.youtube.com",

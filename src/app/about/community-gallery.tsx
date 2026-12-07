@@ -58,7 +58,7 @@ const MarqueeRow = ({ images, duration, reverse = false }: MarqueeRowProps) => (
           className="about-gallery-card"
         >
           <img
-            src={`https://lh3.googleusercontent.com/d/${driveId}`}
+            src={`/api/drive-image/${driveId}?s=400`}
             alt="Community engagement"
             width={320}
             height={240}

@@ -7,7 +7,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { CategoryEditDialog } from "@/components/admin/category-edit-dialog";
 import { useSession } from "@/components/providers";
 import { ADMIN_ROLE_ID, QUERY_KEY } from "@/constants";
-import { DEFAULT_FALLBACK_IMAGE_URL, getCategoryImageUrl, isDefaultCategoryArtwork } from "@/lib/storage";
+import { getCategoryImageUrl, toDriveImageProxyUrl } from "@/lib/storage";
 import { categoryPath } from "@/lib/utils";
 import { useCategories } from "@/hooks/use-categories";
 import type { Category } from "@/types";
@@ -26,7 +26,6 @@ export const CategoryCard = ({
   const { data: allCategories } = useCategories();
   const { session } = useSession();
   const queryClient = useQueryClient();
-  const [triedParent, setTriedParent] = useState(false);
   const [editDialogOpen, setEditDialogOpen] = useState(false);
 
   const userRole = Number(
@@ -41,6 +40,7 @@ export const CategoryCard = ({
     session?.user?.user_metadata?.["role"] === "admin";
 
   const primaryImg = getCategoryImageUrl(cat, "webp", allCategories);
+  const displayImg = toDriveImageProxyUrl(primaryImg, 600);
 
     const href = categoryPath(cat.url_path);
 
@@ -57,18 +57,15 @@ export const CategoryCard = ({
           <div className="p-2.5 sm:p-3 pb-1.5 relative">
             <div className="relative w-full aspect-[16/9] rounded-xl bg-muted/40 overflow-hidden border border-border/70 dark:border-border/50 shadow-xs">
               <img
-                src={primaryImg}
+                src={displayImg}
                 alt={cat.name}
                 loading={priority ? "eager" : "lazy"}
                 fetchPriority={priority ? "high" : undefined}
-                referrerPolicy="no-referrer"
                 onError={(e) => {
                   const img = e.currentTarget;
-                  if (!triedParent && parentImg && primaryImg !== parentImg) {
-                    setTriedParent(true);
-                    img.src = parentImg;
+                  if (!img.src.endsWith("/rsp.webp")) {
+                    img.src = "/rsp.webp";
                   }
-                  // Do NOT silently replace with /rsp.webp; preserve the Google Drive image URL
                 }}
                 className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
               />

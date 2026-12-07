@@ -29,7 +29,7 @@ export const LogoMarquee = () => {
           {[...logos, ...logos, ...logos].map((logo, idx) => (
             <div key={`logo-${idx}`} className="about-logo-marquee-item">
               <img
-                src={`https://lh3.googleusercontent.com/d/${logo.id}`}
+                src={`/api/drive-image/${logo.id}?s=400`}
                 alt={logo.name}
                 width={140}
                 height={40}

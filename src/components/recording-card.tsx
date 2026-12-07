@@ -36,6 +36,7 @@ import {
   getAssetProxyUrl,
   getAssetUrl,
   getCategoryImageUrl,
+  toDriveImageProxyUrl,
 } from "@/lib/storage";
 import {
   buildRecordingPermalink,
@@ -455,7 +456,9 @@ export const RecordingCard = ({
       categoryCover === "/rsp.webp" ||
       categoryCover === DEFAULT_FALLBACK_IMAGE_URL ||
       categoryCover.includes("1uSfBfVRfVqNdhDJteMuOSYbVdYWEAUUZ");
-    const validCategoryCover = isDefaultCover ? null : categoryCover;
+    const validCategoryCover = isDefaultCover
+      ? null
+      : toDriveImageProxyUrl(categoryCover, 600);
 
     const finalCover = ytCover || validCategoryCover || fallbackCover;
 
@@ -468,288 +471,288 @@ export const RecordingCard = ({
           data-recording-item
           onKeyDown={onKeyDown}
           className={cn(
-          "group flex flex-col h-full rounded-2xl border-[1.5px] border-[#8b5a2b]/35 dark:border-amber-600/40 bg-linear-to-b from-[#fffbf4] via-[#fff7ec] to-[#fff1df] dark:from-[#241911] dark:via-[#1e140d] dark:to-[#18100a] overflow-hidden shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_3px_0_rgba(0,0,0,0.04)] hover:scale-[1.015] hover:border-[#8b5a2b] dark:hover:border-amber-500 hover:shadow-[0_12px_28px_-6px_rgba(139,90,43,0.18)] active:scale-[0.99] focus:ring-2 focus:ring-primary focus:outline-none transition-all duration-300 ease-out",
-          isHighlighted && "border-primary bg-primary/5 ring-2 ring-primary",
-        )}
-      >
-        {/* Top Video Thumbnail Box */}
-        {/* biome-ignore lint/a11y/noStaticElementInteractions: video thumbnail click to play */}
-        {/* biome-ignore lint/a11y/useKeyWithClickEvents: handled by card onKeyDown */}
-        <div
-          className="relative aspect-video w-full overflow-hidden bg-muted group/cover cursor-pointer select-none"
-          onClick={() => {
-            if (rec.yt_id) {
-              setYt(rec.yt_id, rec.name);
-            } else {
-              handlePlayClick();
-            }
-          }}
+            "group flex flex-col h-full rounded-2xl border-[1.5px] border-[#8b5a2b]/35 dark:border-amber-600/40 bg-linear-to-b from-[#fffbf4] via-[#fff7ec] to-[#fff1df] dark:from-[#241911] dark:via-[#1e140d] dark:to-[#18100a] overflow-hidden shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_3px_0_rgba(0,0,0,0.04)] hover:scale-[1.015] hover:border-[#8b5a2b] dark:hover:border-amber-500 hover:shadow-[0_12px_28px_-6px_rgba(139,90,43,0.18)] active:scale-[0.99] focus:ring-2 focus:ring-primary focus:outline-none transition-all duration-300 ease-out",
+            isHighlighted && "border-primary bg-primary/5 ring-2 ring-primary",
+          )}
         >
-          <img
-            src={finalCover}
-            alt={rec.name}
-            loading="lazy"
-            referrerPolicy="no-referrer"
-            onError={(e) => {
-              if (rec.yt_id && !e.currentTarget.src.includes("ytimg")) {
-                e.currentTarget.src = `https://i.ytimg.com/vi/${rec.yt_id}/mqdefault.jpg`;
-              } else if (validCategoryCover && e.currentTarget.src !== validCategoryCover) {
-                e.currentTarget.src = validCategoryCover;
-              } else if (!e.currentTarget.src.endsWith("/rsp.webp")) {
-                e.currentTarget.src = fallbackCover;
+          {/* Top Video Thumbnail Box */}
+          {/* biome-ignore lint/a11y/noStaticElementInteractions: video thumbnail click to play */}
+          {/* biome-ignore lint/a11y/useKeyWithClickEvents: handled by card onKeyDown */}
+          <div
+            className="relative aspect-video w-full overflow-hidden bg-muted group/cover cursor-pointer select-none"
+            onClick={() => {
+              if (rec.yt_id) {
+                setYt(rec.yt_id, rec.name);
+              } else {
+                handlePlayClick();
               }
             }}
-            className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/cover:scale-105"
-          />
-          <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
+          >
+            <img
+              src={finalCover}
+              alt={rec.name}
+              loading="lazy"
+              referrerPolicy="no-referrer"
+              onError={(e) => {
+                if (rec.yt_id && !e.currentTarget.src.includes("ytimg")) {
+                  e.currentTarget.src = `https://i.ytimg.com/vi/${rec.yt_id}/mqdefault.jpg`;
+                } else if (validCategoryCover && e.currentTarget.src !== validCategoryCover) {
+                  e.currentTarget.src = validCategoryCover;
+                } else if (!e.currentTarget.src.endsWith("/rsp.webp")) {
+                  e.currentTarget.src = fallbackCover;
+                }
+              }}
+              className="w-full h-full object-cover transition-transform duration-500 ease-out group-hover/cover:scale-105"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/20 to-transparent pointer-events-none" />
 
-          {/* Floating Center Play Overlay Button */}
-          <div className="absolute inset-0 flex items-center justify-center">
-            <div
-              className={cn(
-                "w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300",
-                rec.yt_id
-                  ? "bg-red-600/90 text-white hover:bg-red-600 hover:scale-110 ring-4 ring-black/25 backdrop-blur-xs"
-                  : isActiveTrack && isPlaying
-                    ? "bg-primary text-primary-foreground scale-110 ring-4 ring-primary/30"
-                    : "bg-black/60 backdrop-blur-md text-white border border-white/20 group-hover/cover:scale-110 group-hover/cover:bg-primary group-hover/cover:border-transparent group-hover/cover:text-primary-foreground",
-              )}
-              title={
-                rec.yt_id
-                  ? "Watch Video"
-                  : isActiveTrack && isPlaying
-                    ? "Pause Audio"
-                    : "Play Audio"
-              }
-            >
-              {isLoading && !rec.yt_id ? (
-                <Loader2 className="w-5 h-5 animate-spin" />
-              ) : !rec.yt_id && isActiveTrack && isPlaying ? (
-                <Pause className="w-5 h-5 fill-current" />
-              ) : (
-                <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current ml-0.5" />
-              )}
-            </div>
-          </div>
-
-          {/* Bottom Right Video Indicator (small & unobtrusive) */}
-          {rec.yt_id && (
-            <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-[10px] font-semibold text-white/90 border border-white/10 flex items-center gap-1 shadow-xs pointer-events-none">
-              <SiYoutube className="w-3 h-3 text-red-500" />
-              <span>Video</span>
-            </div>
-          )}
-        </div>
-
-        {/* Card Body with Title, Details and Materials */}
-        <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
-          <RecordingMeta rec={rec} m={m} />
-
-          {/* Bottom Action Controls */}
-          <div className="flex flex-wrap items-center justify-between gap-1.5 pt-2.5 border-t border-border/60 mt-auto">
-            {/* Audio Play Button */}
-            {rec.audio_id ? (
-              <Button
-                type="button"
-                variant={isActiveTrack && isPlaying ? "default" : "secondary"}
-                size="sm"
-                onClick={handlePlayClick}
-                disabled={isLoading}
+            {/* Floating Center Play Overlay Button */}
+            <div className="absolute inset-0 flex items-center justify-center">
+              <div
                 className={cn(
-                  "font-semibold text-xs cursor-pointer gap-1.5 h-8 px-2 sm:px-2.5 rounded-lg transition-all shadow-xs shrink-0 border",
-                  isActiveTrack && isPlaying
-                    ? "bg-primary text-primary-foreground border-primary shadow-xs"
-                    : "border-[#9c6644]/40 hover:border-primary bg-amber-500/10 hover:bg-primary/15 text-amber-900 dark:text-amber-100",
+                  "w-12 h-12 sm:w-14 sm:h-14 rounded-full flex items-center justify-center shadow-2xl transition-all duration-300",
+                  rec.yt_id
+                    ? "bg-red-600/90 text-white hover:bg-red-600 hover:scale-110 ring-4 ring-black/25 backdrop-blur-xs"
+                    : isActiveTrack && isPlaying
+                      ? "bg-primary text-primary-foreground scale-110 ring-4 ring-primary/30"
+                      : "bg-black/60 backdrop-blur-md text-white border border-white/20 group-hover/cover:scale-110 group-hover/cover:bg-primary group-hover/cover:border-transparent group-hover/cover:text-primary-foreground",
                 )}
                 title={
-                  isActiveTrack && isPlaying ? "Pause Audio" : "Play Audio"
+                  rec.yt_id
+                    ? "Watch Video"
+                    : isActiveTrack && isPlaying
+                      ? "Pause Audio"
+                      : "Play Audio"
                 }
               >
-                {isLoading ? (
-                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                ) : isActiveTrack && isPlaying ? (
-                  <Pause className="w-3.5 h-3.5 fill-current" />
+                {isLoading && !rec.yt_id ? (
+                  <Loader2 className="w-5 h-5 animate-spin" />
+                ) : !rec.yt_id && isActiveTrack && isPlaying ? (
+                  <Pause className="w-5 h-5 fill-current" />
                 ) : (
-                  <Music className="w-3.5 h-3.5 text-primary" />
+                  <Play className="w-5 h-5 sm:w-6 sm:h-6 fill-current ml-0.5" />
                 )}
-                <span>{isActiveTrack && isPlaying ? "Pause" : "Audio"}</span>
-                {isCached && !isLoading && (
-                  <Check className="w-3 h-3 text-success shrink-0" />
-                )}
-              </Button>
-            ) : (
-              <div />
-            )}
+              </div>
+            </div>
 
-            <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
-              {hasMaterials ? (
-                <DropdownMenu
-                  open={isDropdownOpen}
-                  onOpenChange={setIsDropdownOpen}
+            {/* Bottom Right Video Indicator (small & unobtrusive) */}
+            {rec.yt_id && (
+              <div className="absolute bottom-2 right-2 px-2 py-0.5 rounded-full bg-black/60 backdrop-blur-md text-[10px] font-semibold text-white/90 border border-white/10 flex items-center gap-1 shadow-xs pointer-events-none">
+                <SiYoutube className="w-3 h-3 text-red-500" />
+                <span>Video</span>
+              </div>
+            )}
+          </div>
+
+          {/* Card Body with Title, Details and Materials */}
+          <div className="p-3.5 flex-1 flex flex-col justify-between gap-2.5">
+            <RecordingMeta rec={rec} m={m} />
+
+            {/* Bottom Action Controls */}
+            <div className="flex flex-wrap items-center justify-between gap-1.5 pt-2.5 border-t border-border/60 mt-auto">
+              {/* Audio Play Button */}
+              {rec.audio_id ? (
+                <Button
+                  type="button"
+                  variant={isActiveTrack && isPlaying ? "default" : "secondary"}
+                  size="sm"
+                  onClick={handlePlayClick}
+                  disabled={isLoading}
+                  className={cn(
+                    "font-semibold text-xs cursor-pointer gap-1.5 h-8 px-2 sm:px-2.5 rounded-lg transition-all shadow-xs shrink-0 border",
+                    isActiveTrack && isPlaying
+                      ? "bg-primary text-primary-foreground border-primary shadow-xs"
+                      : "border-[#9c6644]/40 hover:border-primary bg-amber-500/10 hover:bg-primary/15 text-amber-900 dark:text-amber-100",
+                  )}
+                  title={
+                    isActiveTrack && isPlaying ? "Pause Audio" : "Play Audio"
+                  }
                 >
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={isBatchProcessing}
-                      className={cn(
-                        "h-8 px-2 sm:px-2.5 text-xs font-medium rounded-lg gap-1 border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs shrink-0",
-                        isBatchProcessing
-                          ? "bg-primary/10 text-primary border-primary/30 cursor-wait"
-                          : "cursor-pointer",
-                      )}
-                      title={
-                        isBatchProcessing
-                          ? "Preparing download..."
-                          : "Download options"
-                      }
-                    >
-                      {isBatchProcessing ? (
-                        <Loader2 className="w-3.5 h-3.5 text-primary animate-spin shrink-0" />
-                      ) : (
-                        <FileDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                      )}
-                      <span>
-                        {isBatchProcessing ? "Preparing..." : "Download"}
-                      </span>
-                      {!isBatchProcessing && (
-                        <ChevronDown className="w-3 h-3 text-muted-foreground opacity-70" />
-                      )}
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent
-                    align="end"
-                    side="top"
-                    sideOffset={6}
-                    className="w-60 p-1.5 rounded-xl shadow-2xl border border-stone-200/90 dark:border-stone-800 bg-card text-foreground z-50"
-                  >
-                    <DropdownMenuItem
-                      onClick={handleDownload}
-                      disabled={isBatchProcessing}
-                      className="cursor-pointer gap-2.5 py-2 px-3 text-xs rounded-lg hover:bg-accent focus:bg-accent transition-colors"
-                    >
-                      <FileDown className="w-4 h-4 text-primary shrink-0" />
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-semibold text-foreground">
-                          Audio (.mp3)
-                        </span>
-                        <span className="text-[10px] text-muted-foreground">
-                          Direct audio file
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={handleDownloadMaterials}
-                      disabled={isBatchProcessing}
-                      className="cursor-pointer gap-2.5 py-2 px-3 text-xs rounded-lg hover:bg-accent focus:bg-accent transition-colors"
-                    >
-                      <FolderDown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-semibold text-foreground">
-                          Study Materials ({rec.materials?.length})
-                        </span>
-                        <span className="text-[10px] text-muted-foreground">
-                          All slides & reference docs
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={handleDownloadAll}
-                      disabled={isBatchProcessing}
-                      className="cursor-pointer gap-2.5 py-2 px-3 text-xs rounded-lg hover:bg-accent focus:bg-accent transition-colors"
-                    >
-                      <Archive className="w-4 h-4 text-primary shrink-0" />
-                      <div className="flex flex-col min-w-0">
-                        <span className="font-semibold text-foreground">
-                          Complete Bundle (.zip)
-                        </span>
-                        <span className="text-[10px] text-muted-foreground">
-                          Audio + all study materials
-                        </span>
-                      </div>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
+                  {isLoading ? (
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                  ) : isActiveTrack && isPlaying ? (
+                    <Pause className="w-3.5 h-3.5 fill-current" />
+                  ) : (
+                    <Music className="w-3.5 h-3.5 text-primary" />
+                  )}
+                  <span>{isActiveTrack && isPlaying ? "Pause" : "Audio"}</span>
+                  {isCached && !isLoading && (
+                    <Check className="w-3 h-3 text-success shrink-0" />
+                  )}
+                </Button>
               ) : (
+                <div />
+              )}
+
+              <div className="flex items-center gap-1.5 flex-wrap justify-end shrink-0">
+                {hasMaterials ? (
+                  <DropdownMenu
+                    open={isDropdownOpen}
+                    onOpenChange={setIsDropdownOpen}
+                  >
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={isBatchProcessing}
+                        className={cn(
+                          "h-8 px-2 sm:px-2.5 text-xs font-medium rounded-lg gap-1 border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs shrink-0",
+                          isBatchProcessing
+                            ? "bg-primary/10 text-primary border-primary/30 cursor-wait"
+                            : "cursor-pointer",
+                        )}
+                        title={
+                          isBatchProcessing
+                            ? "Preparing download..."
+                            : "Download options"
+                        }
+                      >
+                        {isBatchProcessing ? (
+                          <Loader2 className="w-3.5 h-3.5 text-primary animate-spin shrink-0" />
+                        ) : (
+                          <FileDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                        )}
+                        <span>
+                          {isBatchProcessing ? "Preparing..." : "Download"}
+                        </span>
+                        {!isBatchProcessing && (
+                          <ChevronDown className="w-3 h-3 text-muted-foreground opacity-70" />
+                        )}
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent
+                      align="end"
+                      side="top"
+                      sideOffset={6}
+                      className="w-60 p-1.5 rounded-xl shadow-2xl border border-stone-200/90 dark:border-stone-800 bg-card text-foreground z-50"
+                    >
+                      <DropdownMenuItem
+                        onClick={handleDownload}
+                        disabled={isBatchProcessing}
+                        className="cursor-pointer gap-2.5 py-2 px-3 text-xs rounded-lg hover:bg-accent focus:bg-accent transition-colors"
+                      >
+                        <FileDown className="w-4 h-4 text-primary shrink-0" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-semibold text-foreground">
+                            Audio (.mp3)
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            Direct audio file
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={handleDownloadMaterials}
+                        disabled={isBatchProcessing}
+                        className="cursor-pointer gap-2.5 py-2 px-3 text-xs rounded-lg hover:bg-accent focus:bg-accent transition-colors"
+                      >
+                        <FolderDown className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-semibold text-foreground">
+                            Study Materials ({rec.materials?.length})
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            All slides & reference docs
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={handleDownloadAll}
+                        disabled={isBatchProcessing}
+                        className="cursor-pointer gap-2.5 py-2 px-3 text-xs rounded-lg hover:bg-accent focus:bg-accent transition-colors"
+                      >
+                        <Archive className="w-4 h-4 text-primary shrink-0" />
+                        <div className="flex flex-col min-w-0">
+                          <span className="font-semibold text-foreground">
+                            Complete Bundle (.zip)
+                          </span>
+                          <span className="text-[10px] text-muted-foreground">
+                            Audio + all study materials
+                          </span>
+                        </div>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                ) : (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={isBatchProcessing}
+                    onClick={handleDownload}
+                    className="font-medium text-xs cursor-pointer h-8 px-2 sm:px-2.5 gap-1 rounded-lg border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs shrink-0"
+                    title="Download Audio (.mp3)"
+                  >
+                    <FileDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
+                    <span>Download</span>
+                  </Button>
+                )}
+
                 <Button
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={isBatchProcessing}
-                  onClick={handleDownload}
-                  className="font-medium text-xs cursor-pointer h-8 px-2 sm:px-2.5 gap-1 rounded-lg border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs shrink-0"
-                  title="Download Audio (.mp3)"
+                  onClick={handleCopyLink}
+                  className={cn(
+                    "font-medium text-xs cursor-pointer h-8 w-8 p-0 rounded-lg border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs transition-colors shrink-0 flex items-center justify-center",
+                    isCopied && "border-success/50 bg-success/10 text-success",
+                  )}
+                  title={isCopied ? "Link copied!" : "Share recording link"}
                 >
-                  <FileDown className="w-3.5 h-3.5 text-muted-foreground shrink-0" />
-                  <span>Download</span>
+                  {isCopied ? (
+                    <Check className="w-3.5 h-3.5 text-success" />
+                  ) : (
+                    <Link2 className="w-3.5 h-3.5 text-muted-foreground" />
+                  )}
                 </Button>
-              )}
 
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleCopyLink}
-                className={cn(
-                  "font-medium text-xs cursor-pointer h-8 w-8 p-0 rounded-lg border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs transition-colors shrink-0 flex items-center justify-center",
-                  isCopied && "border-success/50 bg-success/10 text-success",
-                )}
-                title={isCopied ? "Link copied!" : "Share recording link"}
-              >
-                {isCopied ? (
-                  <Check className="w-3.5 h-3.5 text-success" />
-                ) : (
-                  <Link2 className="w-3.5 h-3.5 text-muted-foreground" />
-                )}
-              </Button>
-
-              {isAdmin && (
-                <DropdownMenu>
-                  <DropdownMenuTrigger asChild>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      className="font-medium text-xs cursor-pointer h-8 px-2 gap-1 rounded-lg border border-amber-500/40 hover:border-amber-500 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 shadow-xs shrink-0"
-                      title="Admin Actions"
-                    >
-                      <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                      <span className="hidden min-[380px]:inline">Admin</span>
-                      <ChevronDown className="w-3 h-3 opacity-70" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                  <DropdownMenuContent align="end" className="w-44 p-1.5 rounded-xl z-50">
-                    <DropdownMenuItem asChild>
-                      <Link
-                        href={`/admin/recordings/${rec.id}/edit?returnTo=${encodeURIComponent(pathname)}`}
-                        className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium"
+                {isAdmin && (
+                  <DropdownMenu>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="font-medium text-xs cursor-pointer h-8 px-2 gap-1 rounded-lg border border-amber-500/40 hover:border-amber-500 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 shadow-xs shrink-0"
+                        title="Admin Actions"
                       >
-                        <Pencil className="w-3.5 h-3.5 text-primary" />
-                        <span>Edit Recording</span>
-                      </Link>
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setShowTrashConfirm(true);
-                      }}
-                      className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium text-destructive focus:text-destructive"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                      <span>Move to Trash</span>
-                    </DropdownMenuItem>
-                  </DropdownMenuContent>
-                </DropdownMenu>
-              )}
+                        <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                        <span className="hidden min-[380px]:inline">Admin</span>
+                        <ChevronDown className="w-3 h-3 opacity-70" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                    <DropdownMenuContent align="end" className="w-44 p-1.5 rounded-xl z-50">
+                      <DropdownMenuItem asChild>
+                        <Link
+                          href={`/admin/recordings/${rec.id}/edit?returnTo=${encodeURIComponent(pathname)}`}
+                          className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium"
+                        >
+                          <Pencil className="w-3.5 h-3.5 text-primary" />
+                          <span>Edit Recording</span>
+                        </Link>
+                      </DropdownMenuItem>
+                      <DropdownMenuItem
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setShowTrashConfirm(true);
+                        }}
+                        className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium text-destructive focus:text-destructive"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                        <span>Move to Trash</span>
+                      </DropdownMenuItem>
+                    </DropdownMenuContent>
+                  </DropdownMenu>
+                )}
+              </div>
             </div>
           </div>
         </div>
-      </div>
-      {trashModal}
-    </>
-  );
-}
+        {trashModal}
+      </>
+    );
+  }
 
   return (
     <>
@@ -760,240 +763,240 @@ export const RecordingCard = ({
         data-recording-item
         onKeyDown={onKeyDown}
         className={cn(
-        "p-4 border-[1.5px] rounded-2xl shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_3px_0_rgba(0,0,0,0.04)] flex flex-col md:flex-row justify-between items-start md:items-center gap-2 group transition-all duration-300 ease-out hover:scale-[1.01] hover:border-[#8b5a2b] dark:hover:border-amber-500 hover:shadow-[0_8px_25px_-5px_rgba(139,90,43,0.18)] active:scale-[0.99] focus:ring-1 focus:ring-primary focus:outline-none",
-        isHighlighted
-          ? "border-primary bg-primary/5 ring-1 ring-primary"
-          : "border-[#8b5a2b]/35 dark:border-amber-600/40 bg-linear-to-b from-[#fffbf4] via-[#fff7ec] to-[#fff1df] dark:from-[#241911] dark:via-[#1e140d] dark:to-[#18100a]",
-      )}
-    >
-      <RecordingMeta {...{ rec, m }} />
+          "p-4 border-[1.5px] rounded-2xl shadow-[0_2px_10px_-2px_rgba(0,0,0,0.06),0_1px_3px_0_rgba(0,0,0,0.04)] flex flex-col md:flex-row justify-between items-start md:items-center gap-2 group transition-all duration-300 ease-out hover:scale-[1.01] hover:border-[#8b5a2b] dark:hover:border-amber-500 hover:shadow-[0_8px_25px_-5px_rgba(139,90,43,0.18)] active:scale-[0.99] focus:ring-1 focus:ring-primary focus:outline-none",
+          isHighlighted
+            ? "border-primary bg-primary/5 ring-1 ring-primary"
+            : "border-[#8b5a2b]/35 dark:border-amber-600/40 bg-linear-to-b from-[#fffbf4] via-[#fff7ec] to-[#fff1df] dark:from-[#241911] dark:via-[#1e140d] dark:to-[#18100a]",
+        )}
+      >
+        <RecordingMeta {...{ rec, m }} />
 
-      {/* Media Links / Actions */}
-      <div className="flex items-center gap-2 self-stretch md:self-auto justify-end border-t md:border-none border-border/60 pt-2 md:pt-0 shrink-0">
-        {rec.audio_id && (
-          <>
-            {!isOverStreamLimit && (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handlePlayClick}
-                disabled={isLoading}
-                className={cn(
-                  "font-bold text-xs cursor-pointer border border-[#9c6644]/40 hover:border-primary shadow-xs",
-                  isActiveTrack && isPlaying && "bg-primary text-primary-foreground border-primary",
-                )}
-                title={
-                  isLoading
-                    ? "Loading..."
-                    : isActiveTrack && isPlaying
-                      ? "Pause Audio"
-                      : "Play Audio"
-                }
-              >
-                {isLoading ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : isActiveTrack && isPlaying ? (
-                  <Pause className="w-4 h-4" />
-                ) : (
-                  <Play className="w-4 h-4" />
-                )}
-                <span>
-                  {isLoading
-                    ? "Loading..."
-                    : isActiveTrack && isPlaying
-                      ? "Pause"
-                      : "Play"}
-                </span>
-                {isCached && !isLoading && (
-                  <Check className="w-3 h-3 text-success shrink-0" />
-                )}
-              </Button>
-            )}
+        {/* Media Links / Actions */}
+        <div className="flex items-center gap-2 self-stretch md:self-auto justify-end border-t md:border-none border-border/60 pt-2 md:pt-0 shrink-0">
+          {rec.audio_id && (
+            <>
+              {!isOverStreamLimit && (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handlePlayClick}
+                  disabled={isLoading}
+                  className={cn(
+                    "font-bold text-xs cursor-pointer border border-[#9c6644]/40 hover:border-primary shadow-xs",
+                    isActiveTrack && isPlaying && "bg-primary text-primary-foreground border-primary",
+                  )}
+                  title={
+                    isLoading
+                      ? "Loading..."
+                      : isActiveTrack && isPlaying
+                        ? "Pause Audio"
+                        : "Play Audio"
+                  }
+                >
+                  {isLoading ? (
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                  ) : isActiveTrack && isPlaying ? (
+                    <Pause className="w-4 h-4" />
+                  ) : (
+                    <Play className="w-4 h-4" />
+                  )}
+                  <span>
+                    {isLoading
+                      ? "Loading..."
+                      : isActiveTrack && isPlaying
+                        ? "Pause"
+                        : "Play"}
+                  </span>
+                  {isCached && !isLoading && (
+                    <Check className="w-3 h-3 text-success shrink-0" />
+                  )}
+                </Button>
+              )}
 
-            {hasMaterials ? (
-              <DropdownMenu
-                open={isDropdownOpen}
-                onOpenChange={setIsDropdownOpen}
-              >
-                <div className="inline-flex items-center rounded-lg border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 overflow-hidden shadow-xs">
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="sm"
-                    onClick={handleButtonClick}
-                    onContextMenu={(e) => {
-                      e.preventDefault();
-                      setIsDropdownOpen(true);
-                    }}
-                    onTouchStart={handleTouchStart}
-                    onTouchEnd={handleTouchEnd}
-                    onTouchMove={handleTouchEnd}
-                    disabled={isBatchProcessing}
-                    className="font-bold text-xs cursor-pointer"
-                    title="Download Audio (Right-click or long-press for more options)"
-                  >
-                    {isBatchProcessing ? (
-                      <Loader2 className="w-4 h-4 animate-spin" />
-                    ) : (
-                      <FileDown className="w-4 h-4" />
-                    )}
-                    <span className="hidden md:flex">
-                      {isBatchProcessing ? "Downloading..." : "Download"}
-                    </span>
-                  </Button>
-                  <DropdownMenuTrigger asChild>
+              {hasMaterials ? (
+                <DropdownMenu
+                  open={isDropdownOpen}
+                  onOpenChange={setIsDropdownOpen}
+                >
+                  <div className="inline-flex items-center rounded-lg border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 overflow-hidden shadow-xs">
                     <Button
                       type="button"
                       variant="ghost"
                       size="sm"
-                      disabled={isBatchProcessing}
-                      className="px-1.5 cursor-pointer text-muted-foreground hover:text-primary"
-                      style={{
-                        borderLeft: "1px solid var(--border)",
-                        borderTopLeftRadius: 0,
-                        borderBottomLeftRadius: 0,
+                      onClick={handleButtonClick}
+                      onContextMenu={(e) => {
+                        e.preventDefault();
+                        setIsDropdownOpen(true);
                       }}
-                      title="More download options"
+                      onTouchStart={handleTouchStart}
+                      onTouchEnd={handleTouchEnd}
+                      onTouchMove={handleTouchEnd}
+                      disabled={isBatchProcessing}
+                      className="font-bold text-xs cursor-pointer"
+                      title="Download Audio (Right-click or long-press for more options)"
                     >
-                      <ChevronDown className="w-4 h-4" />
-                    </Button>
-                  </DropdownMenuTrigger>
-                </div>
-                <DropdownMenuContent
-                  align="end"
-                  side="bottom"
-                  style={{ width: "16rem" }}
-                >
-                  <DropdownMenuItem
-                    onClick={handleDownload}
-                    className="cursor-pointer gap-2 text-xs font-medium justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <Music className="w-4 h-4 text-muted-foreground" />
-                      <span>Audio Only (.mp3)</span>
-                    </div>
-                    {isOverStreamLimit && (
-                      <LargeFileWarning message="Audio exceeds 100 MB, so it will not be included in ZIP downloads and will open in a separate tab." />
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={handleDownloadMaterials}
-                    className="cursor-pointer gap-2 text-xs font-medium justify-between"
-                  >
-                    <div className="flex items-center gap-2">
-                      <FolderDown className="w-4 h-4 text-muted-foreground" />
-                      <span>
-                        Materials Only ({rec.materials?.length}) (.zip)
+                      {isBatchProcessing ? (
+                        <Loader2 className="w-4 h-4 animate-spin" />
+                      ) : (
+                        <FileDown className="w-4 h-4" />
+                      )}
+                      <span className="hidden md:flex">
+                        {isBatchProcessing ? "Downloading..." : "Download"}
                       </span>
-                    </div>
-                    {hasLargeMaterials && (
-                      <LargeFileWarning message="Contains file(s) exceeding 100 MB, which will not be included in the ZIP archive and will open in a separate tab." />
-                    )}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={handleDownloadAll}
-                    className="cursor-pointer gap-2 text-xs font-medium justify-between"
+                    </Button>
+                    <DropdownMenuTrigger asChild>
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        disabled={isBatchProcessing}
+                        className="px-1.5 cursor-pointer text-muted-foreground hover:text-primary"
+                        style={{
+                          borderLeft: "1px solid var(--border)",
+                          borderTopLeftRadius: 0,
+                          borderBottomLeftRadius: 0,
+                        }}
+                        title="More download options"
+                      >
+                        <ChevronDown className="w-4 h-4" />
+                      </Button>
+                    </DropdownMenuTrigger>
+                  </div>
+                  <DropdownMenuContent
+                    align="end"
+                    side="bottom"
+                    style={{ width: "16rem" }}
                   >
-                    <div className="flex items-center gap-2">
-                      <Archive className="w-4 h-4 text-muted-foreground" />
-                      <span>Complete Bundle (Audio + Materials)</span>
-                    </div>
-                    {hasAnyLargeFiles && (
-                      <LargeFileWarning message="Contains file(s) exceeding 100 MB, which will not be included in the ZIP archive and will open in a separate tab." />
-                    )}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            ) : (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={handleDownload}
-                className="font-bold text-xs cursor-pointer border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs"
-                title="Download Audio"
-              >
-                <FileDown className="w-4 h-4" />
-                <span className="hidden md:flex">Download</span>
-              </Button>
-            )}
-          </>
-        )}
+                    <DropdownMenuItem
+                      onClick={handleDownload}
+                      className="cursor-pointer gap-2 text-xs font-medium justify-between"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Music className="w-4 h-4 text-muted-foreground" />
+                        <span>Audio Only (.mp3)</span>
+                      </div>
+                      {isOverStreamLimit && (
+                        <LargeFileWarning message="Audio exceeds 100 MB, so it will not be included in ZIP downloads and will open in a separate tab." />
+                      )}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={handleDownloadMaterials}
+                      className="cursor-pointer gap-2 text-xs font-medium justify-between"
+                    >
+                      <div className="flex items-center gap-2">
+                        <FolderDown className="w-4 h-4 text-muted-foreground" />
+                        <span>
+                          Materials Only ({rec.materials?.length}) (.zip)
+                        </span>
+                      </div>
+                      {hasLargeMaterials && (
+                        <LargeFileWarning message="Contains file(s) exceeding 100 MB, which will not be included in the ZIP archive and will open in a separate tab." />
+                      )}
+                    </DropdownMenuItem>
+                    <DropdownMenuItem
+                      onClick={handleDownloadAll}
+                      className="cursor-pointer gap-2 text-xs font-medium justify-between"
+                    >
+                      <div className="flex items-center gap-2">
+                        <Archive className="w-4 h-4 text-muted-foreground" />
+                        <span>Complete Bundle (Audio + Materials)</span>
+                      </div>
+                      {hasAnyLargeFiles && (
+                        <LargeFileWarning message="Contains file(s) exceeding 100 MB, which will not be included in the ZIP archive and will open in a separate tab." />
+                      )}
+                    </DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
+              ) : (
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={handleDownload}
+                  className="font-bold text-xs cursor-pointer border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs"
+                  title="Download Audio"
+                >
+                  <FileDown className="w-4 h-4" />
+                  <span className="hidden md:flex">Download</span>
+                </Button>
+              )}
+            </>
+          )}
 
-        {rec.yt_id && (
+          {rec.yt_id && (
+            <Button
+              type="button"
+              variant="destructive"
+              size="sm"
+              className="font-bold text-xs cursor-pointer bg-destructive text-white border border-red-600 shadow-xs"
+              title="Watch on YouTube"
+              onClick={() => setYt(rec.yt_id ?? "", rec.name)}
+            >
+              <SiYoutube className="w-4 h-4" />
+              <span className="hidden md:flex">YouTube</span>
+            </Button>
+          )}
+
           <Button
             type="button"
-            variant="destructive"
+            variant="outline"
             size="sm"
-            className="font-bold text-xs cursor-pointer bg-destructive text-white border border-red-600 shadow-xs"
-            title="Watch on YouTube"
-            onClick={() => setYt(rec.yt_id ?? "", rec.name)}
+            onClick={handleCopyLink}
+            className="font-bold text-xs cursor-pointer border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs"
+            title={isCopied ? "Link copied!" : "Copy link to recording"}
           >
-            <SiYoutube className="w-4 h-4" />
-            <span className="hidden md:flex">YouTube</span>
+            {isCopied ? (
+              <Check className="w-4 h-4 text-success" />
+            ) : (
+              <Link2 className="w-4 h-4" />
+            )}
+            <span className="hidden md:flex">
+              {isCopied ? "Copied" : "Share"}
+            </span>
           </Button>
-        )}
 
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={handleCopyLink}
-          className="font-bold text-xs cursor-pointer border border-[#9c6644]/40 hover:border-[#8b5a2b] dark:border-amber-700/50 bg-background/90 hover:bg-background shadow-xs"
-          title={isCopied ? "Link copied!" : "Copy link to recording"}
-        >
-          {isCopied ? (
-            <Check className="w-4 h-4 text-success" />
-          ) : (
-            <Link2 className="w-4 h-4" />
-          )}
-          <span className="hidden md:flex">
-            {isCopied ? "Copied" : "Share"}
-          </span>
-        </Button>
-
-        {isAdmin && (
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="font-bold text-xs cursor-pointer border border-amber-500/40 hover:border-amber-500 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 shadow-xs gap-1.5"
-                title="Admin Actions"
-              >
-                <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
-                <span className="hidden md:flex">Admin</span>
-                <ChevronDown className="w-3 h-3 opacity-70" />
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-44 p-1.5 rounded-xl z-50">
-              <DropdownMenuItem asChild>
-                <Link
-                  href={`/admin/recordings/${rec.id}/edit?returnTo=${encodeURIComponent(pathname)}`}
-                  className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium"
+          {isAdmin && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="font-bold text-xs cursor-pointer border border-amber-500/40 hover:border-amber-500 bg-amber-500/10 hover:bg-amber-500/20 text-amber-900 dark:text-amber-200 shadow-xs gap-1.5"
+                  title="Admin Actions"
                 >
-                  <Pencil className="w-3.5 h-3.5 text-primary" />
-                  <span>Edit Recording</span>
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={(e) => {
-                  e.stopPropagation();
-                  setShowTrashConfirm(true);
-                }}
-                className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium text-destructive focus:text-destructive"
-              >
-                <Trash2 className="w-3.5 h-3.5" />
-                <span>Move to Trash</span>
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
-        )}
+                  <Pencil className="w-3.5 h-3.5 text-amber-600 dark:text-amber-400" />
+                  <span className="hidden md:flex">Admin</span>
+                  <ChevronDown className="w-3 h-3 opacity-70" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-44 p-1.5 rounded-xl z-50">
+                <DropdownMenuItem asChild>
+                  <Link
+                    href={`/admin/recordings/${rec.id}/edit?returnTo=${encodeURIComponent(pathname)}`}
+                    className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium"
+                  >
+                    <Pencil className="w-3.5 h-3.5 text-primary" />
+                    <span>Edit Recording</span>
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowTrashConfirm(true);
+                  }}
+                  className="cursor-pointer gap-2 py-2 px-2.5 text-xs font-medium text-destructive focus:text-destructive"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  <span>Move to Trash</span>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </div>
       </div>
-    </div>
-    {trashModal}
-  </>
-);
+      {trashModal}
+    </>
+  );
 };

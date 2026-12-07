@@ -82,7 +82,7 @@ export const TestimonialsSlider = () => {
             {/* Avatar */}
             <div className="about-testimonial-avatar">
               <img
-                src={`https://lh3.googleusercontent.com/d/${t.avatar}`}
+                src={`/api/drive-image/${t.avatar}?s=400`}
                 alt={t.name}
                 width={128}
                 height={128}

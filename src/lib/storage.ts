@@ -161,3 +161,22 @@ export const getAssetUrl = (id: string): string =>
   id.startsWith("http") ? id : `${ASSET_BASE_URL}${id}`;
 
 export const getAssetProxyUrl = (id: string) => `/api/audio/${id}`;
+
+/**
+ * Converts a Google Drive / lh3.googleusercontent.com image URL into a
+ * same-origin cached proxy URL (/api/drive-image/[id]?s=...).
+ */
+export const toDriveImageProxyUrl = (url: string, size = 600): string => {
+  if (!url) return url;
+  if (
+    url.includes("googleusercontent.com") ||
+    url.includes("drive.google.com") ||
+    url.includes("drive.usercontent.google.com")
+  ) {
+    const driveId = extractDriveId(url);
+    if (driveId) {
+      return `/api/drive-image/${driveId}?s=${size}`;
+    }
+  }
+  return url;
+};

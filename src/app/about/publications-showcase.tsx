@@ -56,7 +56,7 @@ export const PublicationsShowcase = () => {
               <div className="flex flex-col">
                 <div className="about-book-img-wrap">
                   <img
-                    src={`https://lh3.googleusercontent.com/d/${b.img}`}
+                    src={`/api/drive-image/${b.img}?s=600`}
                     alt={b.title}
                     width={400}
                     height={533}

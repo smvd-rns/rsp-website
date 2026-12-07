@@ -8,7 +8,7 @@ export const AboutCharcoalBio = () => {
           {/* Clean Frameless Portrait */}
           <div className="about-charcoal-portrait reveal-3d">
             <img
-              src="https://lh3.googleusercontent.com/d/1hrv0uQwTgPt69BMTessBqQIM3l-EaPdR"
+              src="/api/drive-image/1hrv0uQwTgPt69BMTessBqQIM3l-EaPdR?s=800"
               alt="Radheshyam Das Portrait"
               width={720}
               height={920}
