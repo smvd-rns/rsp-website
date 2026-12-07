@@ -9,6 +9,10 @@ import {
   restoreArchiveItemAction,
 } from "@/app/actions/trash-actions";
 import { CategoryTable } from "@/components/admin/category-table";
+import {
+  PageSizeSelect,
+  PaginationFooter,
+} from "@/components/admin/pagination-controls";
 import { RecordingsTable } from "@/components/admin/recordings-table";
 import Loading from "@/components/loading";
 import {
@@ -42,6 +46,9 @@ const TrashPage = () => {
   const { data, isLoading } = useTrashPage();
   const [isClearing, setIsClearing] = useState(false);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [busyArchiveId, setBusyArchiveId] = useState<number | null>(null);
+  const [archivePageSize, setArchivePageSize] = useState(10);
+  const [archivePage, setArchivePage] = useState(1);
 
   if (isLoading) {
     return <Loading />;
@@ -59,7 +66,18 @@ const TrashPage = () => {
   const recordings = (data?.recordings as EnrichedRecording[]) || [];
   const archiveItems = data?.archiveItems || [];
   const totalCount = categories.length + recordings.length;
-  const [busyArchiveId, setBusyArchiveId] = useState<number | null>(null);
+  const archiveTotalPages =
+    archivePageSize >= 9999
+      ? 1
+      : Math.max(1, Math.ceil(archiveItems.length / archivePageSize));
+  const safeArchivePage = Math.min(archivePage, archiveTotalPages);
+  const paginatedArchiveItems =
+    archivePageSize >= 9999
+      ? archiveItems
+      : archiveItems.slice(
+          (safeArchivePage - 1) * archivePageSize,
+          safeArchivePage * archivePageSize,
+        );
 
   const handleRestoreArchive = async (archiveId: number) => {
     setBusyArchiveId(archiveId);
@@ -93,7 +111,7 @@ const TrashPage = () => {
     } catch (err: unknown) {
       toast.error(
         (err as { message?: string }).message ||
-          "Failed to move to Google Drive Trash",
+        "Failed to move to Google Drive Trash",
         { id: toastId },
       );
     } finally {
@@ -130,7 +148,7 @@ const TrashPage = () => {
   };
 
   return (
-    <div className="flex flex-col gap-6 max-w-7xl mx-auto w-full pb-12">
+    <div className="flex flex-col gap-6 w-full pb-12">
       {/* Google-like Header */}
       <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 p-5 rounded-2xl bg-card border border-border/80 shadow-2xs">
         <div className="flex items-center gap-3">
@@ -247,71 +265,93 @@ const TrashPage = () => {
           </div>
 
           <TabsContent value="recordings" className="mt-0">
-            <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-6">
+            <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-4 sm:p-5">
               <RecordingsTable recordings={recordings} isTrash />
             </Card>
           </TabsContent>
 
           <TabsContent value="categories" className="mt-0">
-            <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-6">
+            <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-4 sm:p-5">
               <CategoryTable categories={categories} isTrash />
             </Card>
           </TabsContent>
 
           <TabsContent value="archive" className="mt-0">
-            <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-6">
+            <Card className="border border-border/80 rounded-2xl shadow-2xs overflow-hidden bg-card p-4 sm:p-5 space-y-4">
               {archiveItems.length === 0 ? (
                 <div className="text-center py-8 text-xs text-muted-foreground">
                   No archived items in CVMS / trash yet.
                 </div>
               ) : (
-                <div className="divide-y divide-border/60">
-                  {archiveItems.map((item) => (
-                    <div
-                      key={item.id}
-                      className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0">
-                        <div className="flex items-center gap-2">
-                          <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
-                            {item.entity_type}
-                          </span>
-                          <p className="font-semibold text-sm text-foreground truncate">
-                            {item.title}
+                <>
+                  <div className="flex items-center justify-between gap-2">
+                    <h3 className="text-sm font-semibold text-foreground">
+                      Drive Archive ({archiveItems.length})
+                    </h3>
+                    <PageSizeSelect
+                      pageSize={archivePageSize}
+                      onPageSizeChange={(size) => {
+                        setArchivePageSize(size);
+                        setArchivePage(1);
+                      }}
+                    />
+                  </div>
+                  <div className="divide-y divide-border/60">
+                    {paginatedArchiveItems.map((item) => (
+                      <div
+                        key={item.id}
+                        className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
+                      >
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
+                              {item.entity_type}
+                            </span>
+                            <p className="font-semibold text-sm text-foreground truncate">
+                              {item.title}
+                            </p>
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-1 truncate">
+                            Path:{" "}
+                            {item.original_path_names.length > 0
+                              ? item.original_path_names.join(" → ")
+                              : "Root"}
                           </p>
                         </div>
-                        <p className="text-xs text-muted-foreground mt-1 truncate">
-                          Path:{" "}
-                          {item.original_path_names.length > 0
-                            ? item.original_path_names.join(" → ")
-                            : "Root"}
-                        </p>
+                        <div className="flex items-center gap-2 shrink-0">
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={busyArchiveId === item.id}
+                            onClick={() => handleRestoreArchive(item.id)}
+                            className="h-8 text-xs gap-1.5 rounded-lg cursor-pointer"
+                          >
+                            <RotateCcw className="w-3.5 h-3.5" />
+                            <span>Restore</span>
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant="destructive"
+                            disabled={busyArchiveId === item.id}
+                            onClick={() => handleMoveArchiveToDriveTrash(item.id)}
+                            className="h-8 text-xs gap-1.5 rounded-lg cursor-pointer"
+                          >
+                            <Trash2 className="w-3.5 h-3.5" />
+                            <span>Move to Drive Trash</span>
+                          </Button>
+                        </div>
                       </div>
-                      <div className="flex items-center gap-2 shrink-0">
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={busyArchiveId === item.id}
-                          onClick={() => handleRestoreArchive(item.id)}
-                          className="h-8 text-xs gap-1.5 rounded-lg cursor-pointer"
-                        >
-                          <RotateCcw className="w-3.5 h-3.5" />
-                          <span>Restore</span>
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          disabled={busyArchiveId === item.id}
-                          onClick={() => handleMoveArchiveToDriveTrash(item.id)}
-                          className="h-8 text-xs gap-1.5 rounded-lg cursor-pointer"
-                        >
-                          <Trash2 className="w-3.5 h-3.5" />
-                          <span>Move to Drive Trash</span>
-                        </Button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                    ))}
+                  </div>
+                  <PaginationFooter
+                    currentPage={safeArchivePage}
+                    totalPages={archiveTotalPages}
+                    pageSize={archivePageSize}
+                    totalItems={archiveItems.length}
+                    itemLabel="archived items"
+                    onPageChange={setArchivePage}
+                  />
+                </>
               )}
             </Card>
           </TabsContent>

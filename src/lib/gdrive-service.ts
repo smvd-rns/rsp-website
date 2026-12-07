@@ -12,6 +12,8 @@ let cachedVideoRootFolderId: string | null = null;
 let cachedImagesFolderId: string | null = null;
 let cachedQueryAttachmentsFolderId: string | null = null;
 let cachedTrashRootFolderId: string | null = null;
+let cachedAudioTrashRootFolderId: string | null = null;
+let cachedVideoTrashRootFolderId: string | null = null;
 
 /**
  * Obtain a fresh Google Drive access token using refresh token.
@@ -182,15 +184,33 @@ export const ensureFolder = async (
 
 /**
  * Find or create the top-level 'CVMS' container folder in Google Drive.
+ * When ROOT_FOLDER_ID (Radheshyam Das) is configured, resolves its parent folder (CVMS)
+ * so sibling folders like 'Radheshyam Das Videos' and 'trash' live under CVMS.
  */
 export const getOrCreateCvmsFolder = async (): Promise<string> => {
   if (cachedCvmsFolderId) return cachedCvmsFolderId;
 
+  const configuredCvmsId =
+    process.env.CVMS_FOLDER_ID || process.env.GOOGLE_DRIVE_CVMS_FOLDER_ID;
+  if (configuredCvmsId?.trim()) {
+    cachedCvmsFolderId = configuredCvmsId.trim();
+    return cachedCvmsFolderId;
+  }
+
   const configuredRootId =
     process.env.ROOT_FOLDER_ID || process.env.GOOGLE_DRIVE_ROOT_FOLDER_ID;
   if (configuredRootId?.trim()) {
-    cachedCvmsFolderId = configuredRootId.trim();
-    return cachedCvmsFolderId;
+    try {
+      const meta = await driveFetch<{ parents?: string[] }>(
+        `/files/${configuredRootId.trim()}?fields=parents&supportsAllDrives=true`,
+      );
+      if (meta.parents?.[0]) {
+        cachedCvmsFolderId = meta.parents[0];
+        return cachedCvmsFolderId;
+      }
+    } catch {
+      // Fall back to looking up 'CVMS' by name
+    }
   }
 
   const folder = await ensureFolder("CVMS");
@@ -555,6 +575,8 @@ const assertNotProtectedRootFolder = async (itemId: string): Promise<void> => {
     cachedImagesFolderId,
     cachedQueryAttachmentsFolderId,
     cachedTrashRootFolderId,
+    cachedAudioTrashRootFolderId,
+    cachedVideoTrashRootFolderId,
   ]) {
     if (id) protectedIds.add(id);
   }
@@ -612,6 +634,28 @@ export const getOrCreateTrashRootFolder = async (): Promise<string> => {
 };
 
 /**
+ * Find or create 'Radheshyam Das' inside 'CVMS/trash'.
+ */
+export const getOrCreateAudioTrashRootFolder = async (): Promise<string> => {
+  if (cachedAudioTrashRootFolderId) return cachedAudioTrashRootFolderId;
+  const trashRootId = await getOrCreateTrashRootFolder();
+  const folder = await ensureFolder("Radheshyam Das", trashRootId);
+  cachedAudioTrashRootFolderId = folder.id;
+  return cachedAudioTrashRootFolderId;
+};
+
+/**
+ * Find or create 'Radheshyam Das Videos' inside 'CVMS/trash'.
+ */
+export const getOrCreateVideoTrashRootFolder = async (): Promise<string> => {
+  if (cachedVideoTrashRootFolderId) return cachedVideoTrashRootFolderId;
+  const trashRootId = await getOrCreateTrashRootFolder();
+  const folder = await ensureFolder("Radheshyam Das Videos", trashRootId);
+  cachedVideoTrashRootFolderId = folder.id;
+  return cachedVideoTrashRootFolderId;
+};
+
+/**
  * Resolves the human-readable category path segments for a categoryId
  * (e.g. ['Daily Online Reading', 'Chaitanya Leela (Morning Reading)']).
  */
@@ -652,12 +696,64 @@ export const getCategoryNameSegments = async (
 };
 
 /**
- * Ensures the mirrored path exists inside CVMS/trash/<segments...> and returns its folder ID.
+ * Walks up a Google Drive item's parent chain to either the audio root ('Radheshyam Das')
+ * or video root ('Radheshyam Das Videos') and returns the category folder names along the way.
+ * Returns [] if the item is already under trash, not under the root, or on API error.
  */
-export const resolveTrashPathFolderId = async (
+export const getDrivePathSegmentsFromRoot = async (
+  itemId: string,
+  isVideo = false,
+): Promise<string[]> => {
+  try {
+    const rootId = isVideo
+      ? await getOrCreateVideoRootFolder()
+      : await getOrCreateAudioRootFolder();
+    const trashRootId = await getOrCreateTrashRootFolder().catch(() => null);
+
+    const segments: string[] = [];
+    let currentId: string | undefined = itemId;
+
+    for (let depth = 0; depth < 15 && currentId; depth++) {
+      const meta = await driveFetch<{
+        id?: string;
+        name?: string;
+        parents?: string[];
+      }>(`/files/${currentId}?fields=id,name,parents&supportsAllDrives=true`);
+
+      const parentId = meta.parents?.[0];
+      if (!parentId) return [];
+      if (parentId === trashRootId) return [];
+      if (parentId === rootId) {
+        return segments.reverse();
+      }
+
+      const parentMeta = await driveFetch<{ id?: string; name?: string }>(
+        `/files/${parentId}?fields=id,name&supportsAllDrives=true`,
+      );
+      if (parentMeta.name) {
+        if (parentMeta.name.toLowerCase() === "trash") return [];
+        segments.push(parentMeta.name);
+      }
+      currentId = parentId;
+    }
+
+    return [];
+  } catch {
+    return [];
+  }
+};
+
+/**
+ * Ensures the active category path exists under 'Radheshyam Das' (or 'Radheshyam Das Videos')
+ * and returns its folder ID. Used when restoring items whose category row is missing.
+ */
+export const resolveActivePathFolderId = async (
   categorySegments: string[],
+  isVideo = false,
 ): Promise<string> => {
-  let parent = await getOrCreateTrashRootFolder();
+  let parent = isVideo
+    ? await getOrCreateVideoRootFolder()
+    : await getOrCreateAudioRootFolder();
   for (const seg of categorySegments) {
     if (!seg) continue;
     const folder = await ensureFolder(seg, parent);
@@ -667,29 +763,64 @@ export const resolveTrashPathFolderId = async (
 };
 
 /**
- * Moves a Google Drive file or folder into CVMS/trash/<categorySegments...>
- * without permanently deleting it.
+ * Ensures the mirrored path exists inside CVMS/trash/<Radheshyam Das | Radheshyam Das Videos>/<segments...>
+ * and returns its folder ID.
+ */
+export const resolveTrashPathFolderId = async (
+  categorySegments: string[],
+  isVideo = false,
+): Promise<string> => {
+  let parent = isVideo
+    ? await getOrCreateVideoTrashRootFolder()
+    : await getOrCreateAudioTrashRootFolder();
+  for (const seg of categorySegments) {
+    if (!seg) continue;
+    const folder = await ensureFolder(seg, parent);
+    parent = folder.id;
+  }
+  return parent;
+};
+
+/**
+ * Moves a Google Drive file or folder into trash/<categorySegments...>
+ * (under Radheshyam Das or Radheshyam Das Videos) without permanently deleting it.
  */
 export const moveItemToTrashPath = async (
   itemId: string,
   categorySegments: string[],
+  isVideo = false,
 ): Promise<{ targetFolderId: string }> => {
   await assertNotProtectedRootFolder(itemId);
-  const targetFolderId = await resolveTrashPathFolderId(categorySegments);
+  const targetFolderId = await resolveTrashPathFolderId(
+    categorySegments,
+    isVideo,
+  );
   await moveFileToFolder(itemId, targetFolderId);
   return { targetFolderId };
 };
 
 /**
- * Returns the parent folder ID of a Google Drive file if its parent is a 'rec_*' folder.
+ * Returns the 'rec_*' folder ID for a Drive item (either the item itself if it is a 'rec_*' folder,
+ * or its parent folder if its parent is a 'rec_*' folder).
  */
 export const getRecordingRecFolderId = async (
   fileId: string,
 ): Promise<string | null> => {
   try {
-    const meta = await driveFetch<{ parents?: string[] }>(
-      `/files/${fileId}?fields=parents&supportsAllDrives=true`,
+    const meta = await driveFetch<{
+      id?: string;
+      name?: string;
+      mimeType?: string;
+      parents?: string[];
+    }>(
+      `/files/${fileId}?fields=id,name,mimeType,parents&supportsAllDrives=true`,
     );
+    if (
+      meta.mimeType === "application/vnd.google-apps.folder" &&
+      meta.name?.startsWith("rec_")
+    ) {
+      return meta.id || fileId;
+    }
     const parentId = meta.parents?.[0];
     if (!parentId) return null;
     const parentMeta = await driveFetch<{ id?: string; name?: string }>(

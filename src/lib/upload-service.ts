@@ -3,6 +3,7 @@ import {
   createDriveResumableUploadSession,
   deleteDriveItemDirect,
   getCategoryNameSegments,
+  getDrivePathSegmentsFromRoot,
   getOrCreateAudioRootFolder,
   getOrCreateImagesFolder,
   getOrCreateQueryAttachmentsFolder,
@@ -11,6 +12,7 @@ import {
   moveFileToFolder,
   moveItemToTrashPath,
   renameDriveItem,
+  resolveActivePathFolderId,
   resolveCategoryDualFolderIds,
   resolveRecordingDualFolderIds,
   trashDriveItemDirect,
@@ -621,7 +623,7 @@ export const deleteCategoryPermanently = async (
     ).rows[0];
 
   const origParentId = catRow?.parentid ? Number(catRow.parentid) : null;
-  const pathSegments =
+  let pathSegments =
     origParentId && origParentId > 1
       ? await getCategoryNameSegments(origParentId)
       : [];
@@ -636,11 +638,18 @@ export const deleteCategoryPermanently = async (
         const resolved = await resolveCategoryDualFolderIds(id);
         movedFolderId = resolved.folderId || null;
       }
+      if (pathSegments.length === 0) {
+        if (movedFolderId) {
+          pathSegments = await getDrivePathSegmentsFromRoot(movedFolderId, false);
+        } else if (videoFolderId) {
+          pathSegments = await getDrivePathSegmentsFromRoot(videoFolderId, true);
+        }
+      }
       if (movedFolderId) {
-        await moveItemToTrashPath(movedFolderId, pathSegments);
+        await moveItemToTrashPath(movedFolderId, pathSegments, false);
       }
       if (videoFolderId) {
-        await moveItemToTrashPath(videoFolderId, pathSegments);
+        await moveItemToTrashPath(videoFolderId, pathSegments, true);
         movedExtraIds.push(videoFolderId);
       }
     } catch (err) {
@@ -709,52 +718,68 @@ export const deleteRecordingPermanently = async (
 
   // Extract original category ID from comment ('orig_parentid:123;...') or parentid
   const commentStr = String(rec?.comment || "");
-  const origMatch = commentStr.match(/^orig_parentid:(\d+);?/);
-  const origCatId = origMatch
-    ? Number(origMatch[1])
-    : rec?.parentid && Number(rec.parentid) > 1
-      ? Number(rec.parentid)
-      : null;
-  const pathSegments = origCatId
+  const origMatch = commentStr.match(/orig_parentid:(\d+);?/);
+  const parsedOrigId = origMatch ? Number(origMatch[1]) : null;
+  const origCatId =
+    parsedOrigId && parsedOrigId > 1
+      ? parsedOrigId
+      : rec?.parentid && Number(rec.parentid) > 1
+        ? Number(rec.parentid)
+        : null;
+  let pathSegments = origCatId
     ? await getCategoryNameSegments(origCatId)
     : [];
 
   let movedRecFolderId: string | null = null;
+  let movedVideoDriveId: string | null = null;
   const movedFileIds: string[] = [];
 
-  // 2. Move rec_* folder (or individual files) into CVMS/trash/<original_path>
+  // 2. Move rec_* folder (or individual files) into trash/<original_path>
   if (isGoogleDriveDirectEnabled() && rec) {
     try {
-      if (rec.gdriveid) {
-        movedRecFolderId = await getRecordingRecFolderId(String(rec.gdriveid));
+      const candidateIds = [
+        rec.gdriveid ? String(rec.gdriveid) : null,
+        rec.audioid ? String(rec.audioid) : null,
+        ...matRes.rows.map((m) => (m.gdriveid ? String(m.gdriveid) : null)),
+      ].filter((v): v is string => Boolean(v));
+
+      for (const cid of candidateIds) {
+        movedRecFolderId = await getRecordingRecFolderId(cid);
+        if (movedRecFolderId) break;
       }
+
+      const vidFolderId = rec.videogdriveid
+        ? await getRecordingRecFolderId(String(rec.videogdriveid))
+        : null;
+      movedVideoDriveId =
+        vidFolderId || (rec.videogdriveid ? String(rec.videogdriveid) : null);
+
+      // Prefer actual Google Drive folder hierarchy when DB path is missing or truncated
+      const audioDriveRef = movedRecFolderId || candidateIds[0] || null;
+      if (audioDriveRef) {
+        const driveSegs = await getDrivePathSegmentsFromRoot(audioDriveRef, false);
+        if (driveSegs.length > 0) {
+          pathSegments = driveSegs;
+        }
+      } else if (movedVideoDriveId) {
+        const driveSegs = await getDrivePathSegmentsFromRoot(movedVideoDriveId, true);
+        if (driveSegs.length > 0) {
+          pathSegments = driveSegs;
+        }
+      }
+
       if (movedRecFolderId) {
-        await moveItemToTrashPath(movedRecFolderId, pathSegments);
+        await moveItemToTrashPath(movedRecFolderId, pathSegments, false);
       } else {
-        const idsToMove = new Set<string>();
-        if (rec.gdriveid) idsToMove.add(String(rec.gdriveid));
-        if (rec.audioid && String(rec.audioid) !== String(rec.gdriveid)) {
-          idsToMove.add(String(rec.audioid));
-        }
-        for (const m of matRes.rows) {
-          if (m.gdriveid) idsToMove.add(String(m.gdriveid));
-        }
+        const idsToMove = new Set<string>(candidateIds);
         for (const fid of idsToMove) {
-          await moveItemToTrashPath(fid, pathSegments);
+          await moveItemToTrashPath(fid, pathSegments, false);
           movedFileIds.push(fid);
         }
       }
-      if (rec.videogdriveid) {
-        const vidFolderId = await getRecordingRecFolderId(
-          String(rec.videogdriveid),
-        );
-        if (vidFolderId) {
-          await moveItemToTrashPath(vidFolderId, pathSegments);
-          movedFileIds.push(vidFolderId);
-        } else {
-          await moveItemToTrashPath(String(rec.videogdriveid), pathSegments);
-          movedFileIds.push(String(rec.videogdriveid));
-        }
+      if (movedVideoDriveId) {
+        await moveItemToTrashPath(movedVideoDriveId, pathSegments, true);
+        movedFileIds.push(movedVideoDriveId);
       }
     } catch (gdriveErr) {
       console.warn(
@@ -783,6 +808,7 @@ export const deleteRecordingPermanently = async (
           JSON.stringify({
             recording: rec,
             materials: matRes.rows,
+            video_drive_id: movedVideoDriveId,
           }),
         ],
       );
@@ -850,21 +876,88 @@ export const restoreTrashArchiveItem = async (
   }
 
   const payload = (item.payload || {}) as Record<string, unknown>;
-  const origCatId = item.original_category_id
+  const rawOrigCatId = item.original_category_id
     ? Number(item.original_category_id)
     : null;
+  const origCatId = rawOrigCatId && rawOrigCatId > 1 ? rawOrigCatId : null;
+  const pathNames = Array.isArray(item.original_path_names)
+    ? (item.original_path_names as string[]).filter(Boolean)
+    : [];
 
-  // Move Drive folder/files back to original category folder
-  if (isGoogleDriveDirectEnabled() && origCatId) {
+  // Move Drive folder/files back to original active audio & video folders
+  if (isGoogleDriveDirectEnabled()) {
     try {
-      const { folderId } = await resolveCategoryDualFolderIds(origCatId);
-      if (item.drive_folder_id && folderId) {
-        await moveFileToFolder(String(item.drive_folder_id), folderId);
+      let audioTargetFolderId: string | null = null;
+      let videoTargetFolderId: string | null = null;
+
+      if (origCatId) {
+        try {
+          const dual = await resolveCategoryDualFolderIds(origCatId);
+          audioTargetFolderId = dual.folderId || null;
+          videoTargetFolderId = dual.videoFolderId || null;
+        } catch {
+          // Category may have been deleted; fall back to pathNames below
+        }
       }
-      if (Array.isArray(item.drive_file_ids)) {
-        for (const fid of item.drive_file_ids) {
-          if (fid && folderId) {
-            await moveFileToFolder(String(fid), folderId).catch(() => {});
+
+      if (!audioTargetFolderId) {
+        audioTargetFolderId =
+          pathNames.length > 0
+            ? await resolveActivePathFolderId(pathNames, false)
+            : item.entity_type === "category"
+              ? await getOrCreateAudioRootFolder()
+              : null;
+      }
+
+      if (!videoTargetFolderId) {
+        videoTargetFolderId =
+          pathNames.length > 0
+            ? await resolveActivePathFolderId(pathNames, true)
+            : item.entity_type === "category"
+              ? await getOrCreateVideoRootFolder()
+              : null;
+      }
+
+      const recPayload = (payload.recording || {}) as Record<string, unknown>;
+      const videoDriveId =
+        (payload.video_drive_id as string | null) ||
+        (recPayload.videogdriveid as string | null) ||
+        null;
+
+      if (item.drive_folder_id && audioTargetFolderId) {
+        await moveFileToFolder(
+          String(item.drive_folder_id),
+          audioTargetFolderId,
+        );
+      }
+
+      if (item.entity_type === "category") {
+        // For categories, drive_file_ids contains the videoFolderId
+        if (Array.isArray(item.drive_file_ids) && videoTargetFolderId) {
+          for (const fid of item.drive_file_ids) {
+            if (fid) {
+              await moveFileToFolder(String(fid), videoTargetFolderId).catch(
+                () => {},
+              );
+            }
+          }
+        }
+      } else {
+        // For recordings, route videoDriveId to videoTargetFolderId and audio/material files to audioTargetFolderId
+        if (videoDriveId && videoTargetFolderId) {
+          await moveFileToFolder(String(videoDriveId), videoTargetFolderId).catch(
+            () => {},
+          );
+        }
+        if (Array.isArray(item.drive_file_ids)) {
+          for (const fid of item.drive_file_ids) {
+            if (!fid) continue;
+            if (videoDriveId && String(fid) === String(videoDriveId)) continue;
+            if (audioTargetFolderId) {
+              await moveFileToFolder(String(fid), audioTargetFolderId).catch(
+                () => {},
+              );
+            }
           }
         }
       }
@@ -883,10 +976,21 @@ export const restoreTrashArchiveItem = async (
       : [];
 
     const cleanedComment = String(rec.comment || "").replace(
-      /^orig_parentid:\d+;?/,
+      /orig_parentid:\d+;?/g,
       "",
     );
-    const restoreParentId = origCatId || 1;
+    let restoreParentId = origCatId || 1;
+    if (restoreParentId <= 1 && pathNames.length > 0) {
+      const catMatch = await query(
+        `SELECT id FROM rsp.categories
+         WHERE LOWER(name) = LOWER($1) AND url_path != 'trash' AND url_path NOT LIKE 'trash.%'
+         LIMIT 1;`,
+        [pathNames[pathNames.length - 1]],
+      );
+      if (catMatch.rows[0]?.id) {
+        restoreParentId = Number(catMatch.rows[0].id);
+      }
+    }
 
     await query(
       `INSERT INTO rsp.recordings (
@@ -936,20 +1040,27 @@ export const restoreTrashArchiveItem = async (
     ].filter(Boolean);
 
     for (const c of cats) {
-      const restoredUrl = String(c.url_path || "").replace(/^trash\./, "");
+      const restoredUrl = String(c.url_path || "")
+        .replace(/^trash\./, "")
+        .trim();
+      const rawParent = c.parentid ? Number(c.parentid) : null;
+      const restoredParent =
+        rawParent && rawParent > 1 ? rawParent : origCatId;
+      const restoredPath =
+        String(c.path || "") === "1" ? "" : String(c.path || "");
       await query(
         `INSERT INTO rsp.categories (id, name, img, image_url, path, url_path, orderind, parentid, gdriveid, videogdriveid, allowed_roles)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
-         ON CONFLICT (id) DO UPDATE SET url_path = EXCLUDED.url_path, parentid = EXCLUDED.parentid;`,
+         ON CONFLICT (id) DO UPDATE SET url_path = EXCLUDED.url_path, parentid = EXCLUDED.parentid, path = EXCLUDED.path;`,
         [
           Number(c.id),
           c.name,
           c.img ?? null,
           c.image_url ?? null,
-          c.path || "",
+          restoredPath,
           restoredUrl || `cat-${c.id}`,
           Number(c.orderind || 0),
-          c.parentid ?? origCatId ?? 0,
+          restoredParent,
           c.gdriveid ?? null,
           c.videogdriveid ?? null,
           Array.isArray(c.allowed_roles) ? c.allowed_roles : [0],

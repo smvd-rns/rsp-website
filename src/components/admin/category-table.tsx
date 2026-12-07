@@ -677,7 +677,7 @@ export const CategoryTable = ({
                   className="h-8 px-2 rounded-lg bg-background border border-border/80 text-foreground text-xs cursor-pointer focus:outline-hidden"
                 >
                   <option value={10}>10</option>
-                  <option value={25}>25</option>
+                  <option value={30}>30</option>
                   <option value={50}>50</option>
                   <option value={9999}>All</option>
                 </select>

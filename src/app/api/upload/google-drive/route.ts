@@ -290,14 +290,15 @@ export async function POST(request: NextRequest) {
     const description = (formData.get("description") as string) || file.name;
     let targetFolderId = formData.get("folderId") as string;
 
+    const isCategoryImageUpload = action === "upload-image";
     const isImage =
-      action === "upload-image" ||
+      isCategoryImageUpload ||
       file.type?.startsWith("image/") ||
       /\.(webp|png|jpe?g|gif|avif)$/i.test(file.name);
 
-    // Default folder resolution based on file type
+    // Default folder resolution based on upload type
     if (!targetFolderId) {
-      if (isImage) {
+      if (isCategoryImageUpload) {
         targetFolderId = await getOrCreateImagesFolder();
       } else {
         targetFolderId = await getOrCreateAudioRootFolder();
@@ -326,9 +327,10 @@ export async function POST(request: NextRequest) {
       targetFolderId,
     );
 
-    // If uploading an image, insert into rsp.images table
+    // Only register category images (action === "upload-image") in rsp.images;
+    // recording material images should not pollute the Category Image Library.
     let dbImageId: number | null = null;
-    if (isImage) {
+    if (isCategoryImageUpload) {
       try {
         const insertRes = await query(
           `INSERT INTO rsp.images (id, description, gdrive_id, url)

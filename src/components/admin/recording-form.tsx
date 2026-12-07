@@ -160,14 +160,42 @@ export const RecordingForm = ({
     if (db) {
       await db.put(storeName, item);
     }
-    queryClient.setQueryData<T[]>([storeName], (old) => {
+    const mergeAndSort = (old?: T[]) => {
       if (!old) return [item];
+      if (old.some((existing) => existing.id === item.id)) return old;
       return [...old, item].sort((a, b) => {
         const valA = sortKeyFn ? sortKeyFn(a) : a.name;
         const valB = sortKeyFn ? sortKeyFn(b) : b.name;
         return valA.localeCompare(valB);
       });
-    });
+    };
+
+    queryClient.setQueryData<T[]>([storeName], mergeAndSort);
+
+    const dictKeyMap: Record<
+      string,
+      "speakers" | "languages" | "contentTypes" | "venues" | "events"
+    > = {
+      [STORE.SPEAKERS]: "speakers",
+      [STORE.LANGUAGES]: "languages",
+      [STORE.CONTENT_TYPES]: "contentTypes",
+      [STORE.VENUES]: "venues",
+      [STORE.EVENTS]: "events",
+    };
+    const dictKey = dictKeyMap[storeName];
+    if (dictKey) {
+      queryClient.setQueryData<Record<string, T[]>>(
+        ["dictionaries", "all"],
+        (old) => {
+          if (!old) return old;
+          return {
+            ...old,
+            [dictKey]: mergeAndSort(old[dictKey]),
+          };
+        },
+      );
+    }
+
     return { value: String(item.id), label: item.name };
   };
 

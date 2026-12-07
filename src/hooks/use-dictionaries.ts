@@ -94,25 +94,17 @@ export const useDictionaries = () => {
   const serverData = serverQuery.data;
 
   const finalSpeakers =
-    serverData?.speakers && serverData.speakers.length > 0
-      ? serverData.speakers
-      : idbSpeakers;
+    idbSpeakers.length > 0 ? idbSpeakers : (serverData?.speakers ?? []);
   const finalLanguages =
-    serverData?.languages && serverData.languages.length > 0
-      ? serverData.languages
-      : idbLanguages;
+    idbLanguages.length > 0 ? idbLanguages : (serverData?.languages ?? []);
   const finalContentTypes =
-    serverData?.contentTypes && serverData.contentTypes.length > 0
-      ? serverData.contentTypes
-      : idbContentTypes;
+    idbContentTypes.length > 0
+      ? idbContentTypes
+      : (serverData?.contentTypes ?? []);
   const finalVenues =
-    serverData?.venues && serverData.venues.length > 0
-      ? serverData.venues
-      : idbVenues;
+    idbVenues.length > 0 ? idbVenues : (serverData?.venues ?? []);
   const finalEvents =
-    serverData?.events && serverData.events.length > 0
-      ? serverData.events
-      : idbEvents;
+    idbEvents.length > 0 ? idbEvents : (serverData?.events ?? []);
 
   return {
     speakers: finalSpeakers,

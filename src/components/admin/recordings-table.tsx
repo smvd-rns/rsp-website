@@ -64,6 +64,7 @@ import { getAssetUrl } from "@/lib/storage";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { EnrichedRecording } from "@/types";
+import { PageSizeSelect, PaginationFooter } from "./pagination-controls";
 
 interface DictionaryData {
   speakers: { id: number; name: string }[];
@@ -533,6 +534,8 @@ export const RecordingsTable = ({
   const [hasChanges, setHasChanges] = useState(false);
   const [isPending, startTransition] = useTransition();
   const [searchQuery, setSearchQuery] = useState("");
+  const [pageSize, setPageSize] = useState(10);
+  const [currentPage, setCurrentPage] = useState(1);
 
   const dicts = useDictionaries();
 
@@ -570,9 +573,11 @@ export const RecordingsTable = ({
   useEffect(() => {
     setRecordings(initialRecordings);
     setHasChanges(false);
+    setCurrentPage(1);
   }, [initialRecordings]);
 
   useEffect(() => {
+    setCurrentPage(1);
     if (!searchQuery.trim()) {
       setRecordings(initialRecordings);
       return;
@@ -633,16 +638,33 @@ export const RecordingsTable = ({
     });
   };
 
+  const totalPages =
+    pageSize >= 9999
+      ? 1
+      : Math.max(1, Math.ceil(recordings.length / pageSize));
+  const safePage = Math.min(currentPage, totalPages);
+  const paginatedRecordings =
+    pageSize >= 9999
+      ? recordings
+      : recordings.slice((safePage - 1) * pageSize, safePage * pageSize);
+
   return (
     <div className="flex flex-col gap-4">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
         <h3 className="text-lg font-semibold">Recordings</h3>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-3">
           <Input
             placeholder="Search recordings..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="w-64"
+          />
+          <PageSizeSelect
+            pageSize={pageSize}
+            onPageSizeChange={(size) => {
+              setPageSize(size);
+              setCurrentPage(1);
+            }}
           />
           {hasChanges && (
             <Button onClick={handleSaveReorder} disabled={isPending} size="sm">
@@ -672,11 +694,11 @@ export const RecordingsTable = ({
             </TableHeader>
             <TableBody>
               <SortableContext
-                items={recordings.map((r) => r.id)}
+                items={paginatedRecordings.map((r) => r.id)}
                 strategy={verticalListSortingStrategy}
               >
-                {recordings.length > 0 ? (
-                  recordings.map((rec) => (
+                {paginatedRecordings.length > 0 ? (
+                  paginatedRecordings.map((rec) => (
                     <SortableRow
                       key={rec.id}
                       {...{
@@ -706,6 +728,14 @@ export const RecordingsTable = ({
           </Table>
         </DndContext>
       </div>
+      <PaginationFooter
+        currentPage={safePage}
+        totalPages={totalPages}
+        pageSize={pageSize}
+        totalItems={recordings.length}
+        itemLabel="recordings"
+        onPageChange={setCurrentPage}
+      />
     </div>
   );
 };

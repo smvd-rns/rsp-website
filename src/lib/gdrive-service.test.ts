@@ -2,7 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { query } from "./db";
 import {
   deleteDriveItemDirect,
+  getDrivePathSegmentsFromRoot,
+  getRecordingRecFolderId,
   moveFileToFolder,
+  moveItemToTrashPath,
+  resolveActivePathFolderId,
   resolveCategoryDualFolderIds,
   resolveRecordingDualFolderIds,
 } from "./gdrive-service";
@@ -216,5 +220,199 @@ describe("gdrive-service", () => {
     );
     expect(filePatch?.[1]?.method).toBe("PATCH");
     expect(filePatch?.[1]?.body).toBe(JSON.stringify({ trashed: true }));
+  });
+
+  it("returns rec_* folder ID directly when fileId itself is a rec_* folder", async () => {
+    vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com/token")) {
+        return new Response(
+          JSON.stringify({ access_token: "tok", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/rec-folder-1")) {
+        return new Response(
+          JSON.stringify({
+            id: "rec-folder-1",
+            name: "rec_CC Madhya Lila",
+            mimeType: "application/vnd.google-apps.folder",
+            parents: ["cat-folder-1"],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const folderId = await getRecordingRecFolderId("rec-folder-1");
+    expect(folderId).toBe("rec-folder-1");
+  });
+
+  it("routes video items to CVMS/trash/Radheshyam Das Videos and audio items to CVMS/trash/Radheshyam Das", async () => {
+    vi.resetModules();
+    process.env.ROOT_FOLDER_ID = "audio-root";
+    process.env.ROOT_VIDEO_FOLDER_ID = "video-root";
+    const { moveItemToTrashPath: freshMoveItemToTrashPath } = await import(
+      "./gdrive-service"
+    );
+
+    const movedToParents: string[] = [];
+    vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com/token")) {
+        return new Response(
+          JSON.stringify({ access_token: "tok", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/audio-root?fields=parents")) {
+        return new Response(JSON.stringify({ parents: ["cvms-root"] }), {
+          status: 200,
+        });
+      }
+      if (url.includes("q=")) {
+        const decoded = decodeURIComponent(url);
+        if (
+          decoded.includes("'cvms-root' in parents") &&
+          decoded.includes("name = 'trash'")
+        ) {
+          return new Response(
+            JSON.stringify({ files: [{ id: "cvms-trash", name: "trash" }] }),
+            { status: 200 },
+          );
+        }
+        if (
+          decoded.includes("'cvms-trash' in parents") &&
+          decoded.includes("name = 'Radheshyam Das'")
+        ) {
+          return new Response(
+            JSON.stringify({
+              files: [{ id: "audio-trash", name: "Radheshyam Das" }],
+            }),
+            { status: 200 },
+          );
+        }
+        if (
+          decoded.includes("'cvms-trash' in parents") &&
+          decoded.includes("name = 'Radheshyam Das Videos'")
+        ) {
+          return new Response(
+            JSON.stringify({
+              files: [{ id: "video-trash", name: "Radheshyam Das Videos" }],
+            }),
+            { status: 200 },
+          );
+        }
+        if (decoded.includes("'audio-trash' in parents")) {
+          return new Response(
+            JSON.stringify({
+              files: [{ id: "audio-trash-cat", name: "Daily" }],
+            }),
+            { status: 200 },
+          );
+        }
+        if (decoded.includes("'video-trash' in parents")) {
+          return new Response(
+            JSON.stringify({
+              files: [{ id: "video-trash-cat", name: "Daily" }],
+            }),
+            { status: 200 },
+          );
+        }
+        return new Response(JSON.stringify({ files: [] }), { status: 200 });
+      }
+      if (url.includes("/files/item-audio?") && !init?.method) {
+        return new Response(JSON.stringify({ parents: ["orig-a"] }), {
+          status: 200,
+        });
+      }
+      if (url.includes("/files/item-video?") && !init?.method) {
+        return new Response(JSON.stringify({ parents: ["orig-v"] }), {
+          status: 200,
+        });
+      }
+      if (init?.method === "PATCH") {
+        const match = url.match(/addParents=([^&]+)/);
+        if (match) movedToParents.push(match[1]);
+        return new Response(JSON.stringify({ id: "ok" }), { status: 200 });
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const audioRes = await freshMoveItemToTrashPath(
+      "item-audio",
+      ["Daily"],
+      false,
+    );
+    const videoRes = await freshMoveItemToTrashPath(
+      "item-video",
+      ["Daily"],
+      true,
+    );
+
+    expect(audioRes.targetFolderId).toBe("audio-trash-cat");
+    expect(videoRes.targetFolderId).toBe("video-trash-cat");
+    expect(movedToParents).toEqual(["audio-trash-cat", "video-trash-cat"]);
+  });
+
+  it("walks Drive parent chain up to audio root via getDrivePathSegmentsFromRoot", async () => {
+    vi.resetModules();
+    process.env.ROOT_FOLDER_ID = "audio-root";
+    process.env.ROOT_VIDEO_FOLDER_ID = "video-root";
+    const { getDrivePathSegmentsFromRoot: freshGetPath } = await import(
+      "./gdrive-service"
+    );
+
+    vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com/token")) {
+        return new Response(
+          JSON.stringify({ access_token: "tok", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/audio-root?fields=parents")) {
+        return new Response(JSON.stringify({ parents: ["cvms-root"] }), {
+          status: 200,
+        });
+      }
+      if (url.includes("q=")) {
+        return new Response(
+          JSON.stringify({ files: [{ id: "cvms-trash", name: "trash" }] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/rec-1")) {
+        return new Response(
+          JSON.stringify({ id: "rec-1", name: "rec_Talk", parents: ["cat-2"] }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/cat-2")) {
+        return new Response(
+          JSON.stringify({
+            id: "cat-2",
+            name: "Chaitanya Leela",
+            parents: ["cat-1"],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/cat-1")) {
+        return new Response(
+          JSON.stringify({
+            id: "cat-1",
+            name: "Daily Reading",
+            parents: ["audio-root"],
+          }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const segs = await freshGetPath("rec-1", false);
+    expect(segs).toEqual(["Daily Reading", "Chaitanya Leela"]);
   });
 });

@@ -6,7 +6,8 @@ import { cn } from "@/lib/utils";
 export const PageTransition = ({ children }: { children: React.ReactNode }) => {
   const pathname = usePathname();
   const isQueries = pathname === "/queries";
-  const isFullWidthPage = pathname === "/about" || isQueries;
+  const isAdmin = pathname?.startsWith("/admin");
+  const isFullWidthPage = pathname === "/about" || isQueries || isAdmin;
 
   return (
     <main
