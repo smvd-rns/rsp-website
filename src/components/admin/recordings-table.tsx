@@ -47,6 +47,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import {
   Table,
@@ -57,6 +58,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { QUERY_KEY } from "@/constants";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { useDictionaries } from "@/hooks/use-dictionaries";
 import { localDeleteRecording, localTrashRecording } from "@/lib/idb";
 import { reorderItems } from "@/lib/reorder-utils";
@@ -64,6 +66,7 @@ import { getAssetUrl } from "@/lib/storage";
 import { toast } from "@/lib/toast";
 import { cn } from "@/lib/utils";
 import type { EnrichedRecording } from "@/types";
+import { BulkSelectionBar } from "./bulk-selection-bar";
 import { PageSizeSelect, PaginationFooter } from "./pagination-controls";
 
 interface DictionaryData {
@@ -87,6 +90,8 @@ interface SortableRowProps {
   targetQ?: string | null;
   targetM?: string | null;
   categoryUrlPath?: string;
+  selected: boolean;
+  onToggleSelect: (id: number) => void;
 }
 
 const SortableRow = ({
@@ -96,6 +101,8 @@ const SortableRow = ({
   targetQ,
   targetM,
   categoryUrlPath,
+  selected,
+  onToggleSelect,
 }: SortableRowProps) => {
   const queryClient = useQueryClient();
   const {
@@ -216,22 +223,29 @@ const SortableRow = ({
           isExpanded
             ? "bg-muted/50/40"
             : !isHighlighted &&
-                "hover:bg-muted/50/50 text-primary-foreground/20",
+            "hover:bg-muted/50/50 text-primary-foreground/20",
           isProcessing &&
-            "opacity-50 pointer-events-none select-none bg-muted/50 ",
+          "opacity-50 pointer-events-none select-none bg-muted/50 ",
         )}
       >
-        <TableCell className="w-[50px]">
-          {!isTrash && (
-            <div
-              {...attributes}
-              {...listeners}
-              className="cursor-grab active:cursor-grabbing p-2"
-            >
-              <GripVertical className="h-4 w-4 text-muted-foreground/80 group-hover:text-muted-foreground" />
-            </div>
-          )}
-        </TableCell>
+            <TableCell className="w-[40px]" onClick={(e) => e.stopPropagation()}>
+              <Checkbox
+                aria-label={`Select ${rec.name}`}
+                checked={selected}
+                onCheckedChange={() => onToggleSelect(rec.id)}
+              />
+            </TableCell>
+        {!isTrash && (
+            <TableCell className="w-[50px]">
+              <div
+                {...attributes}
+                {...listeners}
+                className="cursor-grab active:cursor-grabbing p-2"
+              >
+                <GripVertical className="h-4 w-4 text-muted-foreground/80 group-hover:text-muted-foreground" />
+              </div>
+          </TableCell>
+        )}
         <TableCell
           className="font-medium cursor-pointer"
           onClick={() => setIsExpanded(!isExpanded)}
@@ -536,6 +550,17 @@ export const RecordingsTable = ({
   const [searchQuery, setSearchQuery] = useState("");
   const [pageSize, setPageSize] = useState(10);
   const [currentPage, setCurrentPage] = useState(1);
+  const [isBulkBusy, setIsBulkBusy] = useState(false);
+
+  const {
+    selectedIds,
+    toggleItem,
+    togglePage,
+    selectAll,
+    clearSelection,
+    isAllSelected,
+    isSomeSelected,
+  } = useBulkSelection();
 
   const dicts = useDictionaries();
 
@@ -547,7 +572,7 @@ export const RecordingsTable = ({
     const animFrame = requestAnimationFrame(() => {
       const element = targetM
         ? document.getElementById(`material-${targetM}`) ||
-          document.getElementById(`recording-${targetQ}`)
+        document.getElementById(`recording-${targetQ}`)
         : document.getElementById(`recording-${targetQ}`);
 
       if (!element) return;
@@ -574,168 +599,278 @@ export const RecordingsTable = ({
     setRecordings(initialRecordings);
     setHasChanges(false);
     setCurrentPage(1);
-  }, [initialRecordings]);
+  clearSelection();
+}, [initialRecordings, clearSelection]);
 
-  useEffect(() => {
-    setCurrentPage(1);
-    if (!searchQuery.trim()) {
-      setRecordings(initialRecordings);
-      return;
+useEffect(() => {
+  setCurrentPage(1);
+  if (!searchQuery.trim()) {
+    setRecordings(initialRecordings);
+    return;
+  }
+
+  const query = searchQuery.toLowerCase().trim();
+  const filtered = initialRecordings.filter((r) => {
+    const speakerNames = (r.speaker_ids || [])
+      .map((id) => dicts.speakers.find((s) => s.id === id)?.name)
+      .filter(Boolean)
+      .join(" ")
+      .toLowerCase();
+
+    return (
+      r.name.toLowerCase().includes(query) || speakerNames.includes(query)
+    );
+  });
+  setRecordings(filtered);
+}, [searchQuery, initialRecordings, dicts.speakers]);
+
+const sensors = useSensors(
+  useSensor(PointerSensor),
+  useSensor(KeyboardSensor, {
+    coordinateGetter: sortableKeyboardCoordinates,
+  }),
+);
+
+const handleDragEnd = (event: DragEndEvent) => {
+  if (searchQuery.trim() || isTrash) return; // Disable reorder while searching or in trash
+
+  const { active, over } = event;
+  if (over && active.id !== over.id) {
+    setRecordings((items) => reorderItems(items, active.id, over.id));
+    setHasChanges(true);
+  }
+};
+
+const handleSaveReorder = async () => {
+  startTransition(async () => {
+    try {
+      const items = recordings
+        .map((rec, index) => {
+          const newOrderInd = recordings.length - 1 - index;
+          return {
+            id: rec.id,
+            order_ind: rec.order_ind === newOrderInd ? -1 : newOrderInd,
+          };
+        })
+        .filter((item) => item.order_ind !== -1);
+      await reorderRecordings(items, categoryUrlPath ?? "");
+      setHasChanges(false);
+      toast.success("Order saved successfully.");
+    } catch (err) {
+      const message =
+        err instanceof Error ? err.message : "Failed to save order.";
+      toast.error(message);
     }
+  });
+};
 
-    const query = searchQuery.toLowerCase().trim();
-    const filtered = initialRecordings.filter((r) => {
-      const speakerNames = (r.speaker_ids || [])
-        .map((id) => dicts.speakers.find((s) => s.id === id)?.name)
-        .filter(Boolean)
-        .join(" ")
-        .toLowerCase();
+const totalPages =
+  pageSize >= 9999
+    ? 1
+    : Math.max(1, Math.ceil(recordings.length / pageSize));
+const safePage = Math.min(currentPage, totalPages);
+const paginatedRecordings =
+  pageSize >= 9999
+    ? recordings
+    : recordings.slice((safePage - 1) * pageSize, safePage * pageSize);
+const pageIds = paginatedRecordings.map((r) => r.id);
 
-      return (
-        r.name.toLowerCase().includes(query) || speakerNames.includes(query)
-      );
-    });
-    setRecordings(filtered);
-  }, [searchQuery, initialRecordings, dicts.speakers]);
+const invalidateRecordingQueries = () => {
+  queryClient.invalidateQueries({ queryKey: [QUERY_KEY.CATEGORY_PAGE] });
+  queryClient.invalidateQueries({ queryKey: ["trash"] });
+  if (typeof window !== "undefined") {
+    window.dispatchEvent(new Event("trigger-sync"));
+  }
+};
 
-  const sensors = useSensors(
-    useSensor(PointerSensor),
-    useSensor(KeyboardSensor, {
-      coordinateGetter: sortableKeyboardCoordinates,
-    }),
+const handleBulkDelete = async () => {
+  const ids = Array.from(selectedIds);
+  if (ids.length === 0) return;
+  setIsBulkBusy(true);
+  const toastId = toast.loading(
+    isTrash
+      ? `Deleting ${ids.length} recording(s) permanently...`
+      : `Moving ${ids.length} recording(s) to trash...`,
   );
-
-  const handleDragEnd = (event: DragEndEvent) => {
-    if (searchQuery.trim() || isTrash) return; // Disable reorder while searching or in trash
-
-    const { active, over } = event;
-    if (over && active.id !== over.id) {
-      setRecordings((items) => reorderItems(items, active.id, over.id));
-      setHasChanges(true);
-    }
-  };
-
-  const handleSaveReorder = async () => {
-    startTransition(async () => {
-      try {
-        const items = recordings
-          .map((rec, index) => {
-            const newOrderInd = recordings.length - 1 - index;
-            return {
-              id: rec.id,
-              order_ind: rec.order_ind === newOrderInd ? -1 : newOrderInd,
-            };
-          })
-          .filter((item) => item.order_ind !== -1);
-        await reorderRecordings(items, categoryUrlPath ?? "");
-        setHasChanges(false);
-        toast.success("Order saved successfully.");
-      } catch (err) {
-        const message =
-          err instanceof Error ? err.message : "Failed to save order.";
-        toast.error(message);
+  try {
+    for (const id of ids) {
+      if (isTrash) {
+        await deleteRecordingPermanentlyAction(id);
+        await localDeleteRecording(id);
+      } else {
+        const rec = initialRecordings.find((r) => r.id === id);
+        await softDeleteRecording(
+          id,
+          rec?.category_id ?? 1,
+          categoryUrlPath ?? "",
+        );
+        await localTrashRecording(id);
       }
-    });
-  };
+    }
+    clearSelection();
+    invalidateRecordingQueries();
+    toast.success(
+      isTrash
+        ? `${ids.length} recording(s) permanently deleted`
+        : `${ids.length} recording(s) moved to trash`,
+      { id: toastId },
+    );
+  } catch (err) {
+    toast.error(
+      err instanceof Error ? err.message : "Bulk operation failed",
+      { id: toastId },
+    );
+  } finally {
+    setIsBulkBusy(false);
+  }
+};
 
-  const totalPages =
-    pageSize >= 9999
-      ? 1
-      : Math.max(1, Math.ceil(recordings.length / pageSize));
-  const safePage = Math.min(currentPage, totalPages);
-  const paginatedRecordings =
-    pageSize >= 9999
-      ? recordings
-      : recordings.slice((safePage - 1) * pageSize, safePage * pageSize);
+const handleBulkRestore = async () => {
+  const ids = Array.from(selectedIds);
+  if (ids.length === 0) return;
+  setIsBulkBusy(true);
+  const toastId = toast.loading(`Restoring ${ids.length} recording(s)...`);
+  try {
+    for (const id of ids) {
+      await restoreRecording(id);
+      await localDeleteRecording(id);
+    }
+    clearSelection();
+    invalidateRecordingQueries();
+    toast.success(`${ids.length} recording(s) restored`, { id: toastId });
+  } catch (err) {
+    toast.error(
+      err instanceof Error ? err.message : "Failed to restore recordings",
+      { id: toastId },
+    );
+  } finally {
+    setIsBulkBusy(false);
+  }
+};
 
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <h3 className="text-lg font-semibold">Recordings</h3>
-        <div className="flex flex-wrap items-center gap-3">
-          <Input
-            placeholder="Search recordings..."
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-64"
-          />
-          <PageSizeSelect
-            pageSize={pageSize}
-            onPageSizeChange={(size) => {
-              setPageSize(size);
-              setCurrentPage(1);
-            }}
-          />
-          {hasChanges && (
-            <Button onClick={handleSaveReorder} disabled={isPending} size="sm">
-              {isPending ? "Saving..." : "Save Reorder"}
-            </Button>
-          )}
-        </div>
+return (
+  <div className="flex flex-col gap-4">
+    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <h3 className="text-lg font-semibold">Recordings</h3>
+      <div className="flex flex-wrap items-center gap-3">
+        <Input
+          placeholder="Search recordings..."
+          value={searchQuery}
+          onChange={(e) => setSearchQuery(e.target.value)}
+          className="w-64"
+        />
+        <PageSizeSelect
+          pageSize={pageSize}
+          onPageSizeChange={(size) => {
+            setPageSize(size);
+            setCurrentPage(1);
+          }}
+        />
+        {hasChanges && (
+          <Button onClick={handleSaveReorder} disabled={isPending} size="sm">
+            {isPending ? "Saving..." : "Save Reorder"}
+          </Button>
+        )}
       </div>
-      <div className="rounded-xl border border-border/80 overflow-hidden shadow-2xs bg-card">
-        <DndContext
-          sensors={sensors}
-          collisionDetection={closestCenter}
-          onDragEnd={handleDragEnd}
-          modifiers={[restrictToVerticalAxis]}
-        >
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {!isTrash && <TableHead className="w-[50px]"></TableHead>}
-                <TableHead>Title</TableHead>
-                <TableHead className="hidden sm:table-cell">Speaker</TableHead>
-                <TableHead className="hidden md:table-cell">Date</TableHead>
-                <TableHead className="hidden lg:table-cell">Type</TableHead>
-                <TableHead className="hidden lg:table-cell">Venue</TableHead>
-                <TableHead className="w-[80px]"></TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              <SortableContext
-                items={paginatedRecordings.map((r) => r.id)}
-                strategy={verticalListSortingStrategy}
-              >
-                {paginatedRecordings.length > 0 ? (
-                  paginatedRecordings.map((rec) => (
-                    <SortableRow
-                      key={rec.id}
-                      {...{
-                        rec,
-                        dicts,
-                        isTrash,
-                        targetM,
-                        targetQ,
-                        categoryUrlPath,
-                      }}
-                    />
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={7}
-                      className="text-center py-8 text-muted-foreground"
-                    >
-                      {searchQuery
-                        ? "No recordings matched your search."
-                        : "No recordings found in this section."}
-                    </TableCell>
-                  </TableRow>
-                )}
-              </SortableContext>
-            </TableBody>
-          </Table>
-        </DndContext>
-      </div>
-      <PaginationFooter
-        currentPage={safePage}
-        totalPages={totalPages}
-        pageSize={pageSize}
-        totalItems={recordings.length}
-        itemLabel="recordings"
-        onPageChange={setCurrentPage}
-      />
     </div>
-  );
+    <BulkSelectionBar
+      selectedCount={selectedIds.size}
+      totalCount={recordings.length}
+      isBusy={isBulkBusy}
+      deleteLabel={isTrash ? "Delete Permanently" : "Move to Trash"}
+      confirmTitle={
+        isTrash
+          ? `Delete ${selectedIds.size} recording(s) permanently?`
+          : `Move ${selectedIds.size} recording(s) to Trash?`
+      }
+      confirmDescription={
+        isTrash
+          ? "Selected recordings will be moved to CVMS/trash in Google Drive and archived for recovery."
+          : "Selected recordings will be moved to Trash and can be restored later."
+      }
+      onSelectAll={() => selectAll(recordings.map((r) => r.id))}
+      onClear={clearSelection}
+      onDelete={handleBulkDelete}
+      onRestore={isTrash ? handleBulkRestore : undefined}
+    />
+    <div className="rounded-xl border border-border/80 overflow-hidden shadow-2xs bg-card">
+      <DndContext
+        sensors={sensors}
+        collisionDetection={closestCenter}
+        onDragEnd={handleDragEnd}
+        modifiers={[restrictToVerticalAxis]}
+      >
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead className="w-[40px]">
+                <Checkbox
+                  aria-label="Select all recordings on page"
+                  checked={
+                    isAllSelected(pageIds)
+                      ? true
+                      : isSomeSelected(pageIds)
+                        ? "indeterminate"
+                        : false
+                  }
+                  onCheckedChange={() => togglePage(pageIds)}
+                />
+              </TableHead>
+              {!isTrash && <TableHead className="w-[50px]"></TableHead>}
+              <TableHead>Title</TableHead>
+              <TableHead className="hidden sm:table-cell">Speaker</TableHead>
+              <TableHead className="hidden md:table-cell">Date</TableHead>
+              <TableHead className="hidden lg:table-cell">Type</TableHead>
+              <TableHead className="hidden lg:table-cell">Venue</TableHead>
+              <TableHead className="w-[80px]"></TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            <SortableContext
+              items={paginatedRecordings.map((r) => r.id)}
+              strategy={verticalListSortingStrategy}
+            >
+              {paginatedRecordings.length > 0 ? (
+                paginatedRecordings.map((rec) => (
+                  <SortableRow
+                    key={rec.id}
+                    {...{
+                      rec,
+                      dicts,
+                      isTrash,
+                      targetM,
+                      targetQ,
+                      categoryUrlPath,
+                      selected: selectedIds.has(rec.id),
+                      onToggleSelect: toggleItem,
+                    }}
+                  />
+                ))
+              ) : (
+                <TableRow>
+                  <TableCell
+                    colSpan={8}
+                    className="text-center py-8 text-muted-foreground"
+                  >
+                    {searchQuery
+                      ? "No recordings matched your search."
+                      : "No recordings found in this section."}
+                  </TableCell>
+                </TableRow>
+              )}
+            </SortableContext>
+          </TableBody>
+        </Table>
+      </DndContext>
+    </div>
+    <PaginationFooter
+      currentPage={safePage}
+      totalPages={totalPages}
+      pageSize={pageSize}
+      totalItems={recordings.length}
+      itemLabel="recordings"
+      onPageChange={setCurrentPage}
+    />
+  </div>
+);
 };

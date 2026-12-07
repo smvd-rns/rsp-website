@@ -9,6 +9,7 @@ import {
   restoreArchiveItemAction,
 } from "@/app/actions/trash-actions";
 import { CategoryTable } from "@/components/admin/category-table";
+import { BulkSelectionBar } from "@/components/admin/bulk-selection-bar";
 import {
   PageSizeSelect,
   PaginationFooter,
@@ -27,6 +28,7 @@ import {
   AlertDialogTrigger,
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Card,
   CardContent,
@@ -36,6 +38,7 @@ import {
 } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { QUERY_KEY } from "@/constants";
+import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { useTrashPage } from "@/hooks/use-trash";
 import { localClearTrash } from "@/lib/idb";
 import { toast } from "@/lib/toast";
@@ -49,6 +52,17 @@ const TrashPage = () => {
   const [busyArchiveId, setBusyArchiveId] = useState<number | null>(null);
   const [archivePageSize, setArchivePageSize] = useState(10);
   const [archivePage, setArchivePage] = useState(1);
+  const [isBulkArchiveBusy, setIsBulkArchiveBusy] = useState(false);
+
+  const {
+    selectedIds: selectedArchiveIds,
+    toggleItem: toggleArchiveItem,
+    togglePage: toggleArchivePage,
+    selectAll: selectAllArchive,
+    clearSelection: clearArchiveSelection,
+    isAllSelected: isAllArchiveSelected,
+    isSomeSelected: isSomeArchiveSelected,
+  } = useBulkSelection();
 
   if (isLoading) {
     return <Loading />;
@@ -75,9 +89,9 @@ const TrashPage = () => {
     archivePageSize >= 9999
       ? archiveItems
       : archiveItems.slice(
-          (safeArchivePage - 1) * archivePageSize,
-          safeArchivePage * archivePageSize,
-        );
+        (safeArchivePage - 1) * archivePageSize,
+        safeArchivePage * archivePageSize,
+      );
 
   const handleRestoreArchive = async (archiveId: number) => {
     setBusyArchiveId(archiveId);
@@ -285,9 +299,30 @@ const TrashPage = () => {
               ) : (
                 <>
                   <div className="flex items-center justify-between gap-2">
-                    <h3 className="text-sm font-semibold text-foreground">
-                      Drive Archive ({archiveItems.length})
-                    </h3>
+                    <div className="flex items-center gap-2.5">
+                      <Checkbox
+                        aria-label="Select all archived items on page"
+                        checked={
+                          isAllArchiveSelected(
+                            paginatedArchiveItems.map((i) => i.id),
+                          )
+                            ? true
+                            : isSomeArchiveSelected(
+                              paginatedArchiveItems.map((i) => i.id),
+                            )
+                              ? "indeterminate"
+                              : false
+                        }
+                        onCheckedChange={() =>
+                          toggleArchivePage(
+                            paginatedArchiveItems.map((i) => i.id),
+                          )
+                        }
+                      />
+                      <h3 className="text-sm font-semibold text-foreground">
+                        Drive Archive ({archiveItems.length})
+                      </h3>
+                    </div>
                     <PageSizeSelect
                       pageSize={archivePageSize}
                       onPageSizeChange={(size) => {
@@ -296,69 +331,153 @@ const TrashPage = () => {
                       }}
                     />
                   </div>
+                  <BulkSelectionBar
+                    selectedCount={selectedArchiveIds.size}
+                    totalCount={archiveItems.length}
+                    isBusy={isBulkArchiveBusy}
+                    deleteLabel="Move to Drive Trash"
+                    confirmTitle={`Move ${selectedArchiveIds.size} archived item(s) to Google Drive Trash?`}
+                    confirmDescription="Selected items will be moved to Google Drive Trash and removed from the Drive Archive list."
+                    onSelectAll={() =>
+                      selectAllArchive(archiveItems.map((i) => i.id))
+                    }
+                    onClear={clearArchiveSelection}
+                    onRestore={async () => {
+                      const ids = Array.from(selectedArchiveIds);
+                      if (ids.length === 0) return;
+                      setIsBulkArchiveBusy(true);
+                      const toastId = toast.loading(
+                        `Restoring ${ids.length} item(s) from Drive Archive...`,
+                      );
+                      try {
+                        for (const id of ids) {
+                          await restoreArchiveItemAction(id);
+                        }
+                        clearArchiveSelection();
+                        queryClient.invalidateQueries({ queryKey: ["trash"] });
+                        queryClient.invalidateQueries({
+                          queryKey: [QUERY_KEY.ALL_CATEGORIES],
+                        });
+                        queryClient.invalidateQueries({
+                          queryKey: [QUERY_KEY.CATEGORY_PAGE],
+                        });
+                        if (typeof window !== "undefined") {
+                          window.dispatchEvent(new Event("trigger-sync"));
+                        }
+                        toast.success(`${ids.length} item(s) restored`, {
+                          id: toastId,
+                        });
+                      } catch (err) {
+                        toast.error(
+                          err instanceof Error
+                            ? err.message
+                            : "Failed to restore items",
+                          { id: toastId },
+                        );
+                      } finally {
+                        setIsBulkArchiveBusy(false);
+                      }
+                    }}
+                    onDelete={async () => {
+                      const ids = Array.from(selectedArchiveIds);
+                      if (ids.length === 0) return;
+                      setIsBulkArchiveBusy(true);
+                      const toastId = toast.loading(
+                        `Moving ${ids.length} item(s) to Google Drive Trash...`,
+                      );
+                      try {
+                        for (const id of ids) {
+                          await moveArchiveItemToDriveTrashAction(id);
+                        }
+                        clearArchiveSelection();
+                        queryClient.invalidateQueries({ queryKey: ["trash"] });
+                        toast.success(
+                          `${ids.length} item(s) moved to Google Drive Trash`,
+                          { id: toastId },
+                        );
+                      } catch (err) {
+                        toast.error(
+                          err instanceof Error
+                            ? err.message
+                            : "Failed to move items to Google Drive Trash",
+                          { id: toastId },
+                        );
+                      } finally {
+                        setIsBulkArchiveBusy(false);
+                      }
+                    }}
+                  />
                   <div className="divide-y divide-border/60">
                     {paginatedArchiveItems.map((item) => (
                       <div
                         key={item.id}
                         className="py-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-3"
                       >
-                        <div className="min-w-0">
-                          <div className="flex items-center gap-2">
-                            <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
-                              {item.entity_type}
-                            </span>
-                            <p className="font-semibold text-sm text-foreground truncate">
-                              {item.title}
-                            </p>
+                              <div className="flex items-start gap-3 min-w-0">
+                                <Checkbox
+                                  aria-label={`Select ${item.title}`}
+                                  checked={selectedArchiveIds.has(item.id)}
+                                  onCheckedChange={() => toggleArchiveItem(item.id)}
+                                  className="mt-1 shrink-0"
+                                />
+                                <div className="min-w-0">
+                                  <div className="flex items-center gap-2">
+                                    <span className="text-[10px] font-bold uppercase px-2 py-0.5 rounded-full bg-muted text-muted-foreground border border-border/60">
+                                      {item.entity_type}
+                                    </span>
+                                    <p className="font-semibold text-sm text-foreground truncate">
+                                      {item.title}
+                                    </p>
+                                  </div>
+                                  <p className="text-xs text-muted-foreground mt-1 truncate">
+                                    Path:{" "}
+                                    {item.original_path_names.length > 0
+                                      ? item.original_path_names.join(" → ")
+                                      : "Root"}
+                                  </p>
+                                </div>
+                              </div>
+                              <div className="flex items-center gap-2 shrink-0">
+                                <Button
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={busyArchiveId === item.id}
+                                  onClick={() => handleRestoreArchive(item.id)}
+                                  className="h-8 text-xs gap-1.5 rounded-lg cursor-pointer"
+                                >
+                                  <RotateCcw className="w-3.5 h-3.5" />
+                                  <span>Restore</span>
+                                </Button>
+                                <Button
+                                  size="sm"
+                                  variant="destructive"
+                                  disabled={busyArchiveId === item.id}
+                                  onClick={() => handleMoveArchiveToDriveTrash(item.id)}
+                                  className="h-8 text-xs gap-1.5 rounded-lg cursor-pointer"
+                                >
+                                  <Trash2 className="w-3.5 h-3.5" />
+                                  <span>Move to Drive Trash</span>
+                                </Button>
+                              </div>
                           </div>
-                          <p className="text-xs text-muted-foreground mt-1 truncate">
-                            Path:{" "}
-                            {item.original_path_names.length > 0
-                              ? item.original_path_names.join(" → ")
-                              : "Root"}
-                          </p>
-                        </div>
-                        <div className="flex items-center gap-2 shrink-0">
-                          <Button
-                            size="sm"
-                            variant="outline"
-                            disabled={busyArchiveId === item.id}
-                            onClick={() => handleRestoreArchive(item.id)}
-                            className="h-8 text-xs gap-1.5 rounded-lg cursor-pointer"
-                          >
-                            <RotateCcw className="w-3.5 h-3.5" />
-                            <span>Restore</span>
-                          </Button>
-                          <Button
-                            size="sm"
-                            variant="destructive"
-                            disabled={busyArchiveId === item.id}
-                            onClick={() => handleMoveArchiveToDriveTrash(item.id)}
-                            className="h-8 text-xs gap-1.5 rounded-lg cursor-pointer"
-                          >
-                            <Trash2 className="w-3.5 h-3.5" />
-                            <span>Move to Drive Trash</span>
-                          </Button>
-                        </div>
-                      </div>
                     ))}
-                  </div>
-                  <PaginationFooter
-                    currentPage={safeArchivePage}
-                    totalPages={archiveTotalPages}
-                    pageSize={archivePageSize}
-                    totalItems={archiveItems.length}
-                    itemLabel="archived items"
-                    onPageChange={setArchivePage}
-                  />
-                </>
-              )}
-            </Card>
-          </TabsContent>
-        </Tabs>
+                        </div>
+                        <PaginationFooter
+                          currentPage={safeArchivePage}
+                          totalPages={archiveTotalPages}
+                          pageSize={archivePageSize}
+                          totalItems={archiveItems.length}
+                          itemLabel="archived items"
+                          onPageChange={setArchivePage}
+                        />
+                      </>
+                    )}
+                  </Card>
+                </TabsContent>
+            </Tabs>
       )}
-    </div>
-  );
+          </div>
+          );
 };
 
-export default TrashPage;
+          export default TrashPage;
