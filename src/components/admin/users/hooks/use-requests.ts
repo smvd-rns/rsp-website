@@ -59,8 +59,8 @@ const updateRequestStatus = async (
   id: string,
   action: "approved" | "rejected",
   edits?: Parameters<typeof updateUserEditRequestStatus>[2],
-): Promise<void> => {
-  await updateUserEditRequestStatus(id, action, edits);
+) => {
+  return updateUserEditRequestStatus(id, action, edits);
 };
 
 export const useRequests = (onStatusUpdated?: () => void) => {
@@ -79,23 +79,29 @@ export const useRequests = (onStatusUpdated?: () => void) => {
       edits?: Parameters<typeof updateUserEditRequestStatus>[2],
     ) => {
       try {
-        await updateRequestStatus(id, action, edits);
-        toast.success(`Request ${action} successfully`);
+        const res = await updateRequestStatus(id, action, edits);
+        if (action === "approved" && res?.emailSent === false) {
+          toast.warning(
+            `Request approved, but confirmation email failed: ${res.emailError || "SMTP not configured"}`,
+          );
+        } else if (action === "approved") {
+          toast.success("Request approved & confirmation email sent");
+        } else {
+          toast.success(`Request ${action} successfully`);
+        }
 
-        // Realtime broadcast to trigger instant session refresh for connected users
-        sendRealtimeBroadcast(`user-channel-${userId}`, "sync", {
-          tables: [STORE.USERS, STORE.USER_EDIT_REQUESTS],
-        });
-
-        // Trigger local client sync
-        await triggerSync([STORE.USER_EDIT_REQUESTS, STORE.USERS]);
-
+        // Immediately refresh UI queries
         queryClient.invalidateQueries({
           queryKey: [STORE.USER_EDIT_REQUESTS],
         });
         queryClient.invalidateQueries({ queryKey: [STORE.USERS] });
-
         onStatusUpdated?.();
+
+        // Realtime broadcast & background local sync (non-blocking)
+        void sendRealtimeBroadcast(`user-channel-${userId}`, "sync", {
+          tables: [STORE.USERS, STORE.USER_EDIT_REQUESTS],
+        });
+        void triggerSync([STORE.USER_EDIT_REQUESTS, STORE.USERS]);
       } catch (err: unknown) {
         console.error("Failed to update status:", err);
         toast.error((err as Error).message || "Failed to update status");

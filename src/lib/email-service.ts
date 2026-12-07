@@ -6,6 +6,9 @@ const getTransporter = () => {
     host: process.env.SMTP_HOST || "smtp.gmail.com",
     port: Number(process.env.SMTP_PORT || 587),
     secure: process.env.SMTP_SECURE === "true",
+    connectionTimeout: 10000,
+    greetingTimeout: 10000,
+    socketTimeout: 15000,
     auth: {
       user: process.env.SMTP_USER || "manager@voicepune.com",
       pass: process.env.SMTP_PASS || "",
@@ -222,11 +225,16 @@ export async function sendRoleApprovedEmailToUser(details: {
   approvedRoleName: string;
   ashram?: string | null;
   reviewComment?: string | null;
-}) {
+}): Promise<{ sent: boolean; error?: string }> {
   try {
     if (!details.recipientEmail || !details.recipientEmail.includes("@")) {
       console.warn("[EmailService] Invalid recipient email for approval notice.");
-      return;
+      return { sent: false, error: "Invalid recipient email" };
+    }
+
+    if (!process.env.SMTP_PASS) {
+      console.warn("[EmailService] SMTP_PASS is not configured in environment.");
+      return { sent: false, error: "SMTP_PASS is not configured on server" };
     }
 
     const transporter = getTransporter();
@@ -359,8 +367,11 @@ export async function sendRoleApprovedEmailToUser(details: {
     console.log(
       `[EmailService] Sent approval confirmation email to ${details.recipientEmail}`
     );
+    return { sent: true };
   } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : "Unknown SMTP error";
     console.error("[EmailService] Failed to send approval email to user:", err);
+    return { sent: false, error: errMsg };
   }
 }
 

@@ -311,34 +311,42 @@ export const updateUserEditRequestStatus = async (
     }
   }
 
+  let emailSent = false;
+  let emailError: string | undefined;
+
   if (recipientEmail && action === "approved") {
     try {
-      await sendRoleApprovedEmailToUser({
+      const mailRes = await sendRoleApprovedEmailToUser({
         recipientEmail,
         recipientName: recipientName || "Devotee",
         approvedRoleName,
         ashram: edits?.ashram || requestData?.ashram,
         reviewComment: edits?.review_comment || requestData?.review_comment,
       });
+      emailSent = mailRes.sent;
+      emailError = mailRes.error;
     } catch (emailErr) {
+      emailError = emailErr instanceof Error ? emailErr.message : "Failed to send approval email";
       console.error("[updateUserEditRequestStatus] Failed to send approval email:", emailErr);
     }
   }
 
-  // Also sync prod Supabase table in background if configured
-  try {
-    const adminClient = createAdminClient();
-    await adminClient
-      .from("user_edit_requests")
-      .update({
-        status: action,
-        reviewed_at: new Date().toISOString(),
-        reviewed_by: user.id,
-      })
-      .eq("id", id);
-  } catch {}
+  // Also sync prod Supabase table in background (non-blocking so it never delays response)
+  void (async () => {
+    try {
+      const adminClient = createAdminClient();
+      await adminClient
+        .from("user_edit_requests")
+        .update({
+          status: action,
+          reviewed_at: new Date().toISOString(),
+          reviewed_by: user.id,
+        })
+        .eq("id", id);
+    } catch {}
+  })();
 
-  return { success: true };
+  return { success: true, emailSent, emailError };
 };
 
 export const deleteWhitelistUser = async (email: string) => {
