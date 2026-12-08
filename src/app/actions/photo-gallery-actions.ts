@@ -1,6 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
+import { revalidatePath, revalidateTag, unstable_cache } from "next/cache";
 import { verifyAdmin } from "@/lib/auth-utils";
 import { query } from "@/lib/db";
 import {
@@ -24,8 +24,9 @@ export interface PhotoAlbumQueryParams {
 }
 
 const VALID_PAGE_SIZES = new Set([10, 30, 50]);
+const PHOTO_GALLERY_CACHE_TAG = "photo-gallery";
 
-export const getPhotoAlbums = async (
+const fetchPhotoAlbumsUncached = async (
   params: PhotoAlbumQueryParams = {},
 ): Promise<PhotoGalleryListResult> => {
   await ensurePhotoGalleryTables();
@@ -141,7 +142,27 @@ export const getPhotoAlbums = async (
   };
 };
 
-export const getPhotoAlbumById = async (
+export const getPhotoAlbums = async (
+  params: PhotoAlbumQueryParams = {},
+): Promise<PhotoGalleryListResult> => {
+  const key = JSON.stringify({
+    search: params.search?.trim() || "",
+    fromDate: params.fromDate?.trim() || "",
+    toDate: params.toDate?.trim() || "",
+    page: Math.max(1, Number(params.page) || 1),
+    pageSize: VALID_PAGE_SIZES.has(Number(params.pageSize))
+      ? Number(params.pageSize)
+      : 10,
+  });
+  const cached = unstable_cache(
+    () => fetchPhotoAlbumsUncached(params),
+    ["photo-albums-list", key],
+    { tags: [PHOTO_GALLERY_CACHE_TAG], revalidate: 3600 },
+  );
+  return cached();
+};
+
+const fetchPhotoAlbumByIdUncached = async (
   id: number,
 ): Promise<PhotoAlbum | null> => {
   if (!Number.isInteger(id) || id <= 0) return null;
@@ -197,6 +218,18 @@ export const getPhotoAlbumById = async (
     images,
     image_count: images.length,
   };
+};
+
+export const getPhotoAlbumById = async (
+  id: number,
+): Promise<PhotoAlbum | null> => {
+  if (!Number.isInteger(id) || id <= 0) return null;
+  const cached = unstable_cache(
+    () => fetchPhotoAlbumByIdUncached(id),
+    ["photo-album-detail", String(id)],
+    { tags: [PHOTO_GALLERY_CACHE_TAG], revalidate: 3600 },
+  );
+  return cached();
 };
 
 export const preparePhotoAlbumDriveFolder = async (
@@ -309,6 +342,7 @@ export const createPhotoAlbum = async (input: {
     );
   }
 
+  revalidateTag(PHOTO_GALLERY_CACHE_TAG, {});
   revalidatePath("/photo-gallery");
   return { success: true, albumId };
 };
@@ -409,6 +443,7 @@ export const updatePhotoAlbum = async (
     }
   }
 
+  revalidateTag(PHOTO_GALLERY_CACHE_TAG, {});
   revalidatePath("/photo-gallery");
   revalidatePath(`/photo-gallery/${id}`);
   return { success: true };
@@ -433,6 +468,7 @@ export const deletePhotoAlbum = async (
 
   await query(`DELETE FROM rsp.photo_albums WHERE id = $1;`, [id]);
 
+  revalidateTag(PHOTO_GALLERY_CACHE_TAG, {});
   revalidatePath("/photo-gallery");
   revalidatePath(`/photo-gallery/${id}`);
   return { success: true };
