@@ -157,7 +157,7 @@ export const getPhotoAlbums = async (
   const cached = unstable_cache(
     () => fetchPhotoAlbumsUncached(params),
     ["photo-albums-list", key],
-    { tags: [PHOTO_GALLERY_CACHE_TAG], revalidate: 3600 },
+    { tags: [PHOTO_GALLERY_CACHE_TAG], revalidate: 259200 },
   );
   return cached();
 };
@@ -227,7 +227,7 @@ export const getPhotoAlbumById = async (
   const cached = unstable_cache(
     () => fetchPhotoAlbumByIdUncached(id),
     ["photo-album-detail", String(id)],
-    { tags: [PHOTO_GALLERY_CACHE_TAG], revalidate: 3600 },
+    { tags: [PHOTO_GALLERY_CACHE_TAG], revalidate: 259200 },
   );
   return cached();
 };
