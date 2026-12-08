@@ -216,7 +216,15 @@ export const PhotoAlbumDetail = ({ album }: PhotoAlbumDetailProps) => {
             )}
 
             {isImageLoading && (
-              <Loader2 className="w-8 h-8 text-white animate-spin absolute" />
+              <>
+                <img
+                  src={`/api/drive-image/${activeImage.gdrive_file_id}?s=400`}
+                  alt=""
+                  aria-hidden="true"
+                  className="max-h-[82vh] max-w-full object-contain rounded-lg select-none blur-[1px] opacity-85"
+                />
+                <Loader2 className="w-7 h-7 text-white animate-spin absolute" />
+              </>
             )}
 
             <img
@@ -225,7 +233,11 @@ export const PhotoAlbumDetail = ({ album }: PhotoAlbumDetailProps) => {
               alt={activeImage.file_name}
               onLoad={() => setIsImageLoading(false)}
               onError={() => setIsImageLoading(false)}
-              className="max-h-[82vh] max-w-full object-contain rounded-lg select-none"
+              className={
+                isImageLoading
+                  ? "sr-only"
+                  : "max-h-[82vh] max-w-full object-contain rounded-lg select-none"
+              }
             />
 
             {album.images.length > 1 && (

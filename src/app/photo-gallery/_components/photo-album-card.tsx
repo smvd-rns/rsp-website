@@ -1,6 +1,6 @@
 "use client";
 
-import { Images, Share2 } from "lucide-react";
+import { Images, MapPin, Share2 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "@/lib/toast";
@@ -78,7 +78,7 @@ export const PhotoAlbumCard = ({ album, index }: PhotoAlbumCardProps) => {
                 key={img.id}
                 src={`/api/drive-image/${img.gdrive_file_id}?s=400`}
                 alt={`${album.title} - photo ${idx + 1}`}
-                loading={idx === 0 ? "eager" : "lazy"}
+                loading={idx === 0 && index < 4 ? "eager" : "lazy"}
                 decoding="async"
                 className={cn(
                   "absolute inset-0 w-full h-full object-cover transition-opacity duration-700",
@@ -120,9 +120,20 @@ export const PhotoAlbumCard = ({ album, index }: PhotoAlbumCardProps) => {
 
       <div className="flex flex-col gap-0.5 sm:gap-1 px-0.5">
         <div className="flex items-center justify-between gap-1.5 text-[11px] sm:text-xs text-muted-foreground">
-          <time dateTime={album.event_date} className="truncate">
-            {formatDisplayDate(album.event_date)}
-          </time>
+          <div className="flex items-center gap-1.5 min-w-0">
+            <time dateTime={album.event_date} className="shrink-0">
+              {formatDisplayDate(album.event_date)}
+            </time>
+            {album.location && (
+              <>
+                <span aria-hidden="true">&middot;</span>
+                <span className="inline-flex items-center gap-0.5 truncate">
+                  <MapPin className="w-3 h-3 shrink-0" />
+                  <span className="truncate">{album.location}</span>
+                </span>
+              </>
+            )}
+          </div>
           <button
             type="button"
             onClick={handleShare}
