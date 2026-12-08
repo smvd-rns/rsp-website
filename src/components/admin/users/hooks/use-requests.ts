@@ -80,14 +80,16 @@ export const useRequests = (onStatusUpdated?: () => void) => {
     ) => {
       try {
         const res = await updateRequestStatus(id, action, edits);
-        if (action === "approved" && res?.emailSent === false) {
+        if (res?.emailSent === false) {
           toast.warning(
-            `Request approved, but confirmation email failed: ${res.emailError || "SMTP not configured"}`,
+            `Request ${action}, but notification email failed: ${res.emailError || "SMTP not configured"}`,
           );
-        } else if (action === "approved") {
-          toast.success("Request approved & confirmation email sent");
         } else {
-          toast.success(`Request ${action} successfully`);
+          toast.success(
+            action === "approved"
+              ? "Request approved & confirmation email sent"
+              : "Request rejected & notification email sent",
+          );
         }
 
         // Immediately refresh UI queries

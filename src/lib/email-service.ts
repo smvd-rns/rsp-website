@@ -482,6 +482,142 @@ export async function sendRoleApprovedEmailToUser(details: {
 }
 
 /**
+ * 2b. Notify User when Admin Rejects their Role Access Request
+ */
+export async function sendRoleRejectedEmailToUser(details: {
+  recipientEmail: string;
+  recipientName: string;
+  requestedRoleName?: string;
+  reviewComment?: string | null;
+}): Promise<{ sent: boolean; error?: string }> {
+  try {
+    if (!details.recipientEmail || !details.recipientEmail.includes("@")) {
+      console.warn(
+        "[EmailService] Invalid recipient email for rejection notice.",
+      );
+      return { sent: false, error: "Invalid recipient email" };
+    }
+
+    if (
+      !process.env.VERCEL_EMAIL_SERVICE_URL &&
+      !process.env.RESEND_API_KEY &&
+      !process.env.SMTP_PASS
+    ) {
+      console.warn(
+        "[EmailService] Neither VERCEL_EMAIL_SERVICE_URL, RESEND_API_KEY, nor SMTP_PASS is configured.",
+      );
+      return {
+        sent: false,
+        error: "Email service is not configured on server",
+      };
+    }
+
+    const portalUrl = SITE_URL.replace(/\/+$/, "");
+    const siteHost = portalUrl.replace(/^https?:\/\//, "");
+    const siteName = "Radheshyam Das Spiritual Discourses";
+    const roleLabel = details.requestedRoleName || "Access";
+    const reason = details.reviewComment?.trim();
+
+    const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Update on Your Access Request</title>
+</head>
+<body style="margin: 0; padding: 0; background-color: #fdfaf6; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #2d1810;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #fdfaf6; padding: 24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 600px; background-color: #ffffff; border-radius: 16px; border: 1.5px solid rgba(139, 90, 43, 0.25); overflow: hidden; box-shadow: 0 4px 20px -2px rgba(139, 90, 43, 0.08);">
+          
+          <!-- Top Accent Bar -->
+          <tr>
+            <td style="height: 6px; background: linear-gradient(90deg, #dc2626 0%, #ef4444 50%, #b91c1c 100%);"></td>
+          </tr>
+
+          <!-- Header -->
+          <tr>
+            <td style="padding: 32px 28px 24px; background: linear-gradient(180deg, #fef2f2 0%, #ffffff 100%); border-bottom: 1px solid #fee2e2; text-align: center;">
+              <h1 style="margin: 0 0 6px 0; font-size: 22px; font-weight: 800; color: #991b1b; letter-spacing: -0.5px;">
+                Update on Your Access Request
+              </h1>
+              <p style="margin: 0; font-size: 13px; color: #b91c1c; font-weight: 500;">
+                HG Radheshyam Das Spiritual Discourses
+              </p>
+            </td>
+          </tr>
+
+          <!-- Body Content -->
+          <tr>
+            <td style="padding: 28px;">
+              <p style="margin: 0 0 16px 0; font-size: 16px; line-height: 1.6; color: #1c1917;">
+                Hare Krishna <strong>${escapeHtml(details.recipientName || "Devotee")}</strong>,
+              </p>
+              <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #44403c;">
+                Please accept our humble obeisances. All glories to Srila Prabhupada.
+              </p>
+              <p style="margin: 0 0 20px 0; font-size: 14px; line-height: 1.6; color: #44403c;">
+                Thank you for submitting your request for <strong>${escapeHtml(roleLabel)}</strong> on <strong>${siteName}</strong>. After review, your request was <strong>not approved</strong> at this time.
+              </p>
+
+              ${reason ? `
+              <!-- Rejection Reason Box -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #fef2f2; border-radius: 12px; border: 1.5px solid #fecaca; margin-bottom: 24px;">
+                <tr>
+                  <td style="padding: 18px;">
+                    <p style="margin: 0 0 6px 0; font-size: 12px; font-weight: bold; color: #991b1b; text-transform: uppercase;">
+                      Reason / Reviewer Note
+                    </p>
+                    <p style="margin: 0; font-size: 14px; color: #44403c; line-height: 1.6;">
+                      ${escapeHtml(reason)}
+                    </p>
+                  </td>
+                </tr>
+              </table>` : ""}
+
+              <p style="margin: 0 0 20px 0; font-size: 13px; line-height: 1.6; color: #57534e;">
+                If you have updated details or would like to submit a new request later, you can visit <a href="${portalUrl}" style="color: #9a3412; font-weight: 600; text-decoration: none;">${escapeHtml(siteHost)}</a>.
+              </p>
+            </td>
+          </tr>
+
+          <!-- Spiritual Footer -->
+          <tr>
+            <td style="padding: 24px 28px; background-color: #faf5ee; border-top: 1px solid #f3e8dc; text-align: center; font-size: 12px; color: #854d0e; line-height: 1.6;">
+              <em>&ldquo;Hearing spiritual sound vibrations purifies the heart and awakens eternal love for the Supreme Lord.&rdquo;</em><br>
+              <span style="font-weight: 700;">— HG Radheshyam Das</span><br><br>
+              <span style="font-size: 11px; color: #a16207;">&copy; ${new Date().getFullYear()} Radheshyam Das Spiritual Discourses. All rights reserved.</span>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    `;
+
+    await deliverEmail({
+      to: details.recipientEmail,
+      subject: `Update on Your ${roleLabel} Request — ${siteName}`,
+      html,
+    });
+
+    console.log(
+      `[EmailService] Sent rejection notification email to ${details.recipientEmail}`,
+    );
+    return { sent: true };
+  } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : "Unknown SMTP error";
+    console.error("[EmailService] Failed to send rejection email to user:", err);
+    return { sent: false, error: errMsg };
+  }
+}
+
+/**
  * 3. Send custom or system email (e.g. from Admin User Management)
  */
 export async function sendSystemEmail(options: {

@@ -2,6 +2,7 @@
 
 import {
   sendRoleApprovedEmailToUser,
+  sendRoleRejectedEmailToUser,
   sendSystemEmail,
 } from "@/lib/email-service";
 import type { UserProfileFields } from "@/components/admin/users/user-utils";
@@ -314,6 +315,9 @@ export const updateUserEditRequestStatus = async (
   let emailSent = false;
   let emailError: string | undefined;
 
+  const reviewComment =
+    edits?.review_comment ?? requestData?.review_comment ?? null;
+
   if (recipientEmail && action === "approved") {
     try {
       const mailRes = await sendRoleApprovedEmailToUser({
@@ -321,7 +325,7 @@ export const updateUserEditRequestStatus = async (
         recipientName: recipientName || "Devotee",
         approvedRoleName,
         ashram: edits?.ashram || requestData?.ashram,
-        reviewComment: edits?.review_comment || requestData?.review_comment,
+        reviewComment,
       });
       emailSent = mailRes.sent;
       emailError = mailRes.error;
@@ -329,6 +333,23 @@ export const updateUserEditRequestStatus = async (
       emailError = emailErr instanceof Error ? emailErr.message : "Failed to send approval email";
       console.error("[updateUserEditRequestStatus] Failed to send approval email:", emailErr);
     }
+  } else if (recipientEmail && action === "rejected") {
+    try {
+      const mailRes = await sendRoleRejectedEmailToUser({
+        recipientEmail,
+        recipientName: recipientName || "Devotee",
+        requestedRoleName: approvedRoleName,
+        reviewComment,
+      });
+      emailSent = mailRes.sent;
+      emailError = mailRes.error;
+    } catch (emailErr) {
+      emailError = emailErr instanceof Error ? emailErr.message : "Failed to send rejection email";
+      console.error("[updateUserEditRequestStatus] Failed to send rejection email:", emailErr);
+    }
+  } else if (!recipientEmail) {
+    emailError = "User email not found";
+    console.warn(`[updateUserEditRequestStatus] No recipient email found for request ${id}`);
   }
 
   // Also sync prod Supabase table in background (non-blocking so it never delays response)
