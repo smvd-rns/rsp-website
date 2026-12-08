@@ -26,6 +26,7 @@ export const HeaderActions = () => {
   const isAboutActive = pathname === "/about";
   const isContactActive = pathname === "/contact-us";
   const isCalendarActive = pathname === "/calendar";
+  const isGalleryActive = pathname?.startsWith("/photo-gallery");
   const isAdminActive = pathname?.startsWith("/admin");
   const isHomeActive =
     pathname === "/" ||
@@ -33,6 +34,7 @@ export const HeaderActions = () => {
   (!isAboutActive &&
     !isContactActive &&
     !isCalendarActive &&
+    !isGalleryActive &&
     !isAdminActive &&
     pathname !== "/profile" &&
     pathname !== "/settings" &&
@@ -104,6 +106,18 @@ export const HeaderActions = () => {
         >
           Calendar
       </Link>
+        <Link
+          href="/photo-gallery"
+          className={cn(
+            "px-2.5 py-1.5 rounded-lg transition-all",
+            isGalleryActive
+              ? "bg-white/25 text-white font-bold ring-1 ring-white/40 shadow-xs drop-shadow-xs"
+              : "text-white/90 hover:text-white hover:bg-white/15"
+          )}
+          prefetch={false}
+        >
+          Photo Gallery
+        </Link>
       <a
         href="http://cvms.radheshyamdas.com/"
         target="_blank"

@@ -9,6 +9,7 @@ import {
   FolderTree,
   HelpCircle,
   Home,
+  Images,
   LayoutDashboard,
   Link as LinkIcon,
   MessageSquare,
@@ -115,6 +116,13 @@ const items = [
     icon: Home,
     color: "text-orange-700",
     bg: "bg-orange-500/15",
+  },
+  {
+    title: "Photo Gallery",
+    url: "/admin/photo-gallery",
+    icon: Images,
+    color: "text-amber-700",
+    bg: "bg-amber-500/15",
   },
   {
     title: "Link Redirects",

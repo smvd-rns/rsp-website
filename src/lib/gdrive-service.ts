@@ -1,4 +1,5 @@
 import { query } from "./db";
+import { formatDateToRecordingPrefix } from "./utils";
 
 interface TokenCache {
   accessToken: string;
@@ -10,6 +11,7 @@ let cachedCvmsFolderId: string | null = null;
 let cachedAudioRootFolderId: string | null = null;
 let cachedVideoRootFolderId: string | null = null;
 let cachedImagesFolderId: string | null = null;
+let cachedPhotoGalleryRootFolderId: string | null = null;
 let cachedQueryAttachmentsFolderId: string | null = null;
 let cachedTrashRootFolderId: string | null = null;
 let cachedAudioTrashRootFolderId: string | null = null;
@@ -266,6 +268,82 @@ export const getOrCreateImagesFolder = async (): Promise<string> => {
   const folder = await ensureFolder("Images", audioRootId);
   cachedImagesFolderId = folder.id;
   return cachedImagesFolderId;
+};
+
+const MONTH_NAMES = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+];
+
+/**
+ * Find or create 'Photo Gallery' folder directly inside 'CVMS'
+ * (alongside 'Radheshyam Das', 'Radheshyam Das Videos', and 'trash').
+ */
+export const getOrCreatePhotoGalleryRootFolder = async (): Promise<string> => {
+  if (cachedPhotoGalleryRootFolderId) return cachedPhotoGalleryRootFolderId;
+  const cvmsId = await getOrCreateCvmsFolder();
+  const folder = await ensureFolder("Photo Gallery", cvmsId);
+  cachedPhotoGalleryRootFolderId = folder.id;
+
+  // Ensure anyone-with-link reader permission on Photo Gallery root so Drive image thumbnails load fast
+  try {
+    await driveFetch(`/files/${folder.id}/permissions?supportsAllDrives=true`, {
+      method: "POST",
+      body: JSON.stringify({ role: "reader", type: "anyone" }),
+    });
+  } catch {
+    // Ignore if already shared or restricted by org policy; /api/drive-image has auth fallback
+  }
+
+  return cachedPhotoGalleryRootFolderId;
+};
+
+/**
+ * Resolves or creates the Drive folder for a photo album:
+ * CVMS / Photo Gallery / <Year> / <Month> / <Date>_<Place>_<Event Title>
+ */
+export const resolvePhotoAlbumFolderId = async (
+  eventDate: string,
+  eventTitle: string,
+  existingFolderId?: string | null,
+  location?: string | null,
+): Promise<string> => {
+  const parsed = new Date(eventDate);
+  const safeDate = Number.isNaN(parsed.getTime()) ? new Date() : parsed;
+  const year = String(safeDate.getUTCFullYear());
+  const month = MONTH_NAMES[safeDate.getUTCMonth()] || "January";
+  const datePart = formatDateToRecordingPrefix(eventDate);
+  const cleanPlace = (location || "")
+    .trim()
+    .replace(/[/\\?%*:|"<>_]/g, " ");
+  const cleanTitle =
+    eventTitle.trim().replace(/[/\\?%*:|"<>_]/g, " ") || "Untitled Event";
+  const folderName = [datePart, cleanPlace, cleanTitle]
+    .filter(Boolean)
+    .join("_");
+
+  const galleryRootId = await getOrCreatePhotoGalleryRootFolder();
+  const yearFolder = await ensureFolder(year, galleryRootId);
+  const monthFolder = await ensureFolder(month, yearFolder.id);
+
+  if (existingFolderId && (await isDriveItemActive(existingFolderId))) {
+    await moveFileToFolder(existingFolderId, monthFolder.id);
+    await renameDriveItem(existingFolderId, folderName);
+    return existingFolderId;
+  }
+
+  const albumFolder = await ensureFolder(folderName, monthFolder.id);
+  return albumFolder.id;
 };
 
 /**
@@ -620,6 +698,7 @@ const assertNotProtectedRootFolder = async (itemId: string): Promise<void> => {
     cachedAudioRootFolderId,
     cachedVideoRootFolderId,
     cachedImagesFolderId,
+    cachedPhotoGalleryRootFolderId,
     cachedQueryAttachmentsFolderId,
     cachedTrashRootFolderId,
     cachedAudioTrashRootFolderId,

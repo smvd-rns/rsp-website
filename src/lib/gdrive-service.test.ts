@@ -592,4 +592,59 @@ describe("gdrive-service", () => {
     const res = await freshResolveRec(42, "Bhagavatam", "audio-file-2", null);
     expect(res.folderId).toBe("ensured-rec-folder");
   });
+
+  it("creates CVMS / Photo Gallery / Year / Month / Event Title folder hierarchy", async () => {
+    vi.resetModules();
+    process.env.ROOT_FOLDER_ID = "audio-root";
+    const { resolvePhotoAlbumFolderId } = await import("./gdrive-service");
+
+    const createdCalls: Array<{ name: string; parent?: string }> = [];
+    vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com/token")) {
+        return new Response(
+          JSON.stringify({ access_token: "tok", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/audio-root?fields=parents")) {
+        return new Response(JSON.stringify({ parents: ["cvms-root"] }), {
+          status: 200,
+        });
+      }
+      if (url.includes("q=")) {
+        return new Response(JSON.stringify({ files: [] }), { status: 200 });
+      }
+      if (init?.method === "POST" && url.includes("/permissions")) {
+        return new Response(JSON.stringify({ id: "perm-1" }), { status: 200 });
+      }
+      if (init?.method === "POST" && init.body) {
+        const parsed = JSON.parse(String(init.body));
+        createdCalls.push({
+          name: parsed.name,
+          parent: parsed.parents?.[0],
+        });
+        return new Response(
+          JSON.stringify({ id: `id-${parsed.name}`, name: parsed.name }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const folderId = await resolvePhotoAlbumFolderId(
+      "2026-12-08",
+      "Sadbhavna Program",
+      null,
+      "Pune",
+    );
+
+    expect(folderId).toBe("id-2026-Dec-08_Pune_Sadbhavna Program");
+    expect(createdCalls).toEqual([
+      { name: "Photo Gallery", parent: "cvms-root" },
+      { name: "2026", parent: "id-Photo Gallery" },
+      { name: "December", parent: "id-2026" },
+      { name: "2026-Dec-08_Pune_Sadbhavna Program", parent: "id-December" },
+    ]);
+  });
 });

@@ -90,7 +90,7 @@ export const CalendarClient = ({ config }: CalendarClientProps) => {
           </div>
           <div className="flex flex-col">
             <h1 className="text-xl sm:text-2xl font-bold font-heading tracking-tight text-foreground flex items-center gap-2">
-              Discourse Calendar & Schedule
+              Calendar &amp; Schedule
             </h1>
             <p className="text-xs text-muted-foreground">
               Official schedule of lectures, upcoming youth camps, and seminar tours.
@@ -260,7 +260,7 @@ export const CalendarClient = ({ config }: CalendarClientProps) => {
             touchAction: zoom > 1 ? "pan-x pan-y" : "auto",
           }}
         >
-          {/* Sizing wrapper that establishes the scroll dimensions */}
+          {/* Sizing wrapper: render iframe at native zoomed dimensions for sharp text (avoid CSS scale blur) */}
           <div
             style={{
               width: `${Math.max(100, zoom * 100)}%`,
@@ -271,20 +271,26 @@ export const CalendarClient = ({ config }: CalendarClientProps) => {
               overflow: "hidden",
             }}
           >
-            {/* Scaled wrapper */}
             <div
-              style={{
-                width: `${100 / zoom}%`,
-                height: `${100 / zoom}%`,
-                transform: `scale(${zoom})`,
-                transformOrigin: "0 0",
-              }}
+              style={
+                zoom < 1
+                  ? {
+                      width: `${100 / zoom}%`,
+                      height: `${100 / zoom}%`,
+                      transform: `scale(${zoom})`,
+                      transformOrigin: "0 0",
+                    }
+                  : {
+                      width: "100%",
+                      height: "100%",
+                    }
+              }
               className="w-full h-full"
             >
               <iframe
                 key={iframeKey}
                 src={config.embedUrl}
-                title="HG Radheshyam Das Discourse Calendar"
+                title="HG Radheshyam Das Calendar & Schedule"
                 className={cn(
                   "w-full h-full border-0 transition-opacity duration-300",
                   isLoading ? "opacity-0" : "opacity-100",

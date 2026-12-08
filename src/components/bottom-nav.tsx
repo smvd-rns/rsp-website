@@ -8,6 +8,7 @@ import {
   Grid,
   Heart,
   Home,
+  Images,
   Info,
   LogIn,
   LogOut,
@@ -79,6 +80,7 @@ export const BottomNav = () => {
   const isAboutActive = pathname === "/about";
   const isContactActive = pathname === "/contact-us";
   const isCalendarActive = pathname === "/calendar";
+  const isGalleryActive = pathname?.startsWith("/photo-gallery");
   const isProfileActive = pathname === "/profile";
   const isQueriesActive = pathname === "/queries";
   const isAdminActive = pathname.startsWith("/admin");
@@ -88,6 +90,7 @@ export const BottomNav = () => {
     (!isAboutActive &&
       !isContactActive &&
       !isCalendarActive &&
+      !isGalleryActive &&
       !isProfileActive &&
       !isQueriesActive &&
       !isAdminActive);
@@ -95,6 +98,7 @@ export const BottomNav = () => {
     moreOpen ||
     isAboutActive ||
     isContactActive ||
+    isCalendarActive ||
     isProfileActive ||
     isQueriesActive ||
     isAdminActive;
@@ -136,19 +140,19 @@ export const BottomNav = () => {
           <span>Books</span>
         </a>
 
-        {/* 3. Calendar (Left 3) */}
+        {/* 3. Photo Gallery (Left 3) */}
         <Link
-          href="/calendar"
+          href="/photo-gallery"
           className={cn(
             "flex flex-col items-center justify-center flex-1 h-full py-1 text-[9px] font-semibold transition-all active:scale-95 rounded-xl mx-0.5",
-            isCalendarActive
+            isGalleryActive
               ? "text-white font-bold bg-white/25 shadow-xs drop-shadow-xs ring-1 ring-white/30"
               : "text-white/80 hover:text-white hover:bg-white/10"
           )}
           prefetch={false}
         >
-          <Calendar className={cn("w-4.5 h-4.5 mb-0.5", isCalendarActive ? "stroke-[2.6]" : "stroke-[2]")} />
-          <span>Calendar</span>
+          <Images className={cn("w-4.5 h-4.5 mb-0.5", isGalleryActive ? "stroke-[2.6]" : "stroke-[2]")} />
+          <span>Gallery</span>
       </Link>
 
       {/* 4. SEARCH (DEAD CENTER - Elevated Prominent Button) */}
@@ -299,7 +303,7 @@ export const BottomNav = () => {
         >
           <div className="flex items-center gap-3">
             <Calendar className="w-4.5 h-4.5 text-primary" />
-            <span>Discourse Calendar & Schedule</span>
+            <span>Calendar &amp; Schedule</span>
           </div>
       </Link>
 
