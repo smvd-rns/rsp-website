@@ -455,18 +455,35 @@ export const processRecordingUploads = async (
               );
             }
           } else {
-            await moveFileToFolder(mat.id, folderId);
+            try {
+              await moveFileToFolder(mat.id, folderId);
+            } catch (mErr) {
+              console.warn(
+                `[upload-service] Could not move material ${mat.id} in Google Drive:`,
+                mErr,
+              );
+            }
           }
         }
       }
 
       // Move video file into rec_<title> folder inside Radheshyam Das Videos if present
+      // Skip when data.videoGdriveId is the rec_* video folder itself (already resolved/moved above)
       if (
         data.videoGdriveId &&
         videoFolderId &&
-        !data.videoGdriveId.startsWith("http")
+        !data.videoGdriveId.startsWith("http") &&
+        data.videoGdriveId !== existingVideoGdriveId &&
+        data.videoGdriveId !== videoFolderId
       ) {
-        await moveFileToFolder(data.videoGdriveId, videoFolderId);
+        try {
+          await moveFileToFolder(data.videoGdriveId, videoFolderId);
+        } catch (vErr) {
+          console.warn(
+            `[upload-service] Could not move video ${data.videoGdriveId} in Google Drive:`,
+            vErr,
+          );
+        }
       }
 
       return {

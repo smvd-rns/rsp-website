@@ -1,5 +1,5 @@
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import type { EnrichedRecording } from "@/types";
 import { RecordingCard } from "./recording-card";
 
@@ -39,41 +39,63 @@ export const RecordingCards = ({
   const q = searchParams.get("q");
   const m = searchParams.get("m");
 
-  const [animationStartIndex, animationEndIndex] = useMemo(() => {
+  const scrolledForRef = useRef<string | null>(null);
+
+  const [animationStartIndex, animationEndIndex, targetRecExists] = useMemo(() => {
     const targetRecId = Number(q);
     const targetIndex = sortedRecordings.findIndex((r) => r.id === targetRecId);
     const animationStartIndex =
       targetIndex === -1 ? 0 : Math.max(0, targetIndex - STAGGER_START_OFFSET);
-    return [animationStartIndex, animationStartIndex + MAX_ANIMATED_ITEMS];
+    return [
+      animationStartIndex,
+      animationStartIndex + MAX_ANIMATED_ITEMS,
+      targetIndex !== -1,
+    ];
   }, [sortedRecordings, q]);
 
   useEffect(() => {
-    if (!q) return;
+    if (!q || !targetRecExists) return;
+    if (scrolledForRef.current === q) return;
 
-    let timer: NodeJS.Timeout;
-    let timer2: NodeJS.Timeout;
-    const animFrame = requestAnimationFrame(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let timer2: ReturnType<typeof setTimeout> | undefined;
+    let timer3: ReturnType<typeof setTimeout> | undefined;
+
+    const scrollToEl = () => {
       const element = document.getElementById(`recording-${q}`);
-      if (!element) return;
-      const scrollToEl = () => {
-        element.scrollIntoView({
-          behavior: "smooth",
-          block: "center",
-        });
-        element.focus();
-      };
+      if (!element) return false;
+      element.scrollIntoView({
+        behavior: "smooth",
+        block: "center",
+      });
+      const focusTarget =
+        element.querySelector<HTMLElement>("[data-recording-item]") || element;
+      focusTarget.focus({ preventScroll: true });
+      return true;
+    };
 
-      scrollToEl();
-      timer = setTimeout(scrollToEl, 250);
-      timer2 = setTimeout(scrollToEl, 450);
+    const animFrame = requestAnimationFrame(() => {
+      if (scrollToEl()) {
+        scrolledForRef.current = q;
+      }
+      timer = setTimeout(() => {
+        if (scrollToEl()) scrolledForRef.current = q;
+      }, 200);
+      timer2 = setTimeout(() => {
+        if (scrollToEl()) scrolledForRef.current = q;
+      }, 500);
+      timer3 = setTimeout(() => {
+        if (scrollToEl()) scrolledForRef.current = q;
+      }, 1000);
     });
 
     return () => {
-      animFrame && cancelAnimationFrame(animFrame);
-      timer && clearTimeout(timer);
-      timer2 && clearTimeout(timer2);
+      cancelAnimationFrame(animFrame);
+      if (timer) clearTimeout(timer);
+      if (timer2) clearTimeout(timer2);
+      if (timer3) clearTimeout(timer3);
     };
-  }, [q]);
+  }, [q, targetRecExists]);
 
   const containerClassName =
     viewMode === "grid"
