@@ -112,7 +112,20 @@ describe("gdrive-service", () => {
             { status: 200 },
           );
         }
-        // isDriveItemActive checks
+        // isDriveItemActive / resolveExistingRecFolderId checks
+        if (url.includes("fields=id,mimeType,trashed,parents")) {
+          const itemId = url.includes("rec-audio-1")
+            ? "rec-audio-1"
+            : "rec-video-1";
+          return new Response(
+            JSON.stringify({
+              id: itemId,
+              mimeType: "application/vnd.google-apps.folder",
+              trashed: false,
+            }),
+            { status: 200 },
+          );
+        }
         if (url.includes("fields=id,trashed")) {
           return new Response(JSON.stringify({ id: "ok", trashed: false }), {
             status: 200,
@@ -414,5 +427,169 @@ describe("gdrive-service", () => {
 
     const segs = await freshGetPath("rec-1", false);
     expect(segs).toEqual(["Daily Reading", "Chaitanya Leela"]);
+  });
+
+  it("resolves parent rec_* folder instead of moving audio file when existingFolderId is a file inside rec_*", async () => {
+    vi.resetModules();
+    process.env.ROOT_FOLDER_ID = "audio-root";
+    process.env.ROOT_VIDEO_FOLDER_ID = "video-root";
+    const { query: freshQuery } = await import("./db");
+    const { resolveRecordingDualFolderIds: freshResolveRec } = await import(
+      "./gdrive-service"
+    );
+
+    vi.mocked(freshQuery).mockResolvedValue({
+      rows: [
+        {
+          id: 42,
+          name: "More Hindi lectures",
+          path: "42",
+          gdriveid: "cat-audio-folder",
+          videogdriveid: "cat-video-folder",
+        },
+      ],
+    } as never);
+
+    const movedIds: string[] = [];
+    vi.spyOn(global, "fetch").mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com/token")) {
+        return new Response(
+          JSON.stringify({ access_token: "tok", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/cat-audio-folder")) {
+        return new Response(
+          JSON.stringify({ id: "cat-audio-folder", trashed: false }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/cat-video-folder")) {
+        return new Response(
+          JSON.stringify({ id: "cat-video-folder", trashed: false }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/audio-file-1?fields=id,mimeType,trashed,parents")) {
+        return new Response(
+          JSON.stringify({
+            id: "audio-file-1",
+            mimeType: "audio/mpeg",
+            trashed: false,
+            parents: ["rec-folder-existing"],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/rec-folder-existing?fields=id,name,mimeType,trashed")) {
+        return new Response(
+          JSON.stringify({
+            id: "rec-folder-existing",
+            name: "rec_Bhagavatam",
+            mimeType: "application/vnd.google-apps.folder",
+            trashed: false,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/rec-folder-existing?fields=parents")) {
+        return new Response(
+          JSON.stringify({ parents: ["cat-audio-folder"] }),
+          { status: 200 },
+        );
+      }
+      if (init?.method === "PATCH") {
+        movedIds.push(url);
+        return new Response(JSON.stringify({ id: "ok" }), { status: 200 });
+      }
+      if (url.includes("q=")) {
+        return new Response(
+          JSON.stringify({ files: [{ id: "rec-video-1", name: "rec_Bhagavatam" }] }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const res = await freshResolveRec(42, "Bhagavatam", "audio-file-1", null);
+    expect(res.folderId).toBe("rec-folder-existing");
+    expect(movedIds.some((u) => u.includes("audio-file-1"))).toBe(false);
+  });
+
+  it("creates/ensures rec_* folder when existingFolderId is a file directly in category folder", async () => {
+    vi.resetModules();
+    process.env.ROOT_FOLDER_ID = "audio-root";
+    process.env.ROOT_VIDEO_FOLDER_ID = "video-root";
+    const { query: freshQuery } = await import("./db");
+    const { resolveRecordingDualFolderIds: freshResolveRec } = await import(
+      "./gdrive-service"
+    );
+
+    vi.mocked(freshQuery).mockResolvedValue({
+      rows: [
+        {
+          id: 42,
+          name: "More Hindi lectures",
+          path: "42",
+          gdriveid: "cat-audio-folder",
+          videogdriveid: "cat-video-folder",
+        },
+      ],
+    } as never);
+
+    vi.spyOn(global, "fetch").mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.includes("oauth2.googleapis.com/token")) {
+        return new Response(
+          JSON.stringify({ access_token: "tok", expires_in: 3600 }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/cat-audio-folder?fields=id,trashed")) {
+        return new Response(
+          JSON.stringify({ id: "cat-audio-folder", trashed: false }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/cat-video-folder?fields=id,trashed")) {
+        return new Response(
+          JSON.stringify({ id: "cat-video-folder", trashed: false }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/audio-file-2?fields=id,mimeType,trashed,parents")) {
+        return new Response(
+          JSON.stringify({
+            id: "audio-file-2",
+            mimeType: "audio/mpeg",
+            trashed: false,
+            parents: ["cat-audio-folder"],
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("/files/cat-audio-folder?fields=id,name,mimeType,trashed")) {
+        return new Response(
+          JSON.stringify({
+            id: "cat-audio-folder",
+            name: "More Hindi lectures",
+            mimeType: "application/vnd.google-apps.folder",
+            trashed: false,
+          }),
+          { status: 200 },
+        );
+      }
+      if (url.includes("q=")) {
+        return new Response(
+          JSON.stringify({ files: [{ id: "ensured-rec-folder", name: "rec_Bhagavatam" }] }),
+          { status: 200 },
+        );
+      }
+      return new Response(JSON.stringify({}), { status: 200 });
+    });
+
+    const res = await freshResolveRec(42, "Bhagavatam", "audio-file-2", null);
+    expect(res.folderId).toBe("ensured-rec-folder");
   });
 });

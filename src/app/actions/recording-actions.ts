@@ -588,9 +588,10 @@ export const reorderRecordings = async (
 export const prepareRecordingUploadFolders = async (
   categoryId: number,
   recordingTitle: string,
+  existingFolderId?: string | null,
 ) => {
   await verifyAdmin();
-  return prepareRecordingFolders(categoryId, recordingTitle);
+  return prepareRecordingFolders(categoryId, recordingTitle, existingFolderId);
 };
 
 export const getUploadSessionUrl = async (

@@ -7,6 +7,8 @@ import {
   cn,
   createLimiter,
   errorMessage,
+  extractAudioExtension,
+  formatRecordingAudioFilename,
   getUserDisplayName,
   naturalSortByName,
   pathToUrlPath,
@@ -371,5 +373,32 @@ describe.concurrent("utils.ts suite", () => {
       ytId: null,
     });
     expect(toastSpy).toHaveBeenCalledTimes(1);
+  });
+
+  it.concurrent("extractAudioExtension falls back to mp3 when title has no audio extension", () => {
+    expect(
+      extractAudioExtension("Bhagavatam — Nirbhayata aur param aashray"),
+    ).toBe("mp3");
+    expect(extractAudioExtension("SB 1.2.3 Lecture")).toBe("mp3");
+    expect(extractAudioExtension("lecture.m4a")).toBe("m4a");
+    expect(extractAudioExtension("lecture.MP3")).toBe("mp3");
+  });
+
+  it.concurrent("formatRecordingAudioFilename strips prefixes and deduplicates speakers", () => {
+    expect(
+      formatRecordingAudioFilename({
+        recordedAt: "2025-12-14T00:00:00.000Z",
+        venueName: "Surat Vesu",
+        languageName: "Hindi",
+        eventOrTypeShortName: "SB",
+        title: "Bhagavatam — Nirbhayata aur param aashray",
+        speakerName: "HG Radheshyam Das, Radheshyam Das",
+        extension: extractAudioExtension(
+          "Bhagavatam — Nirbhayata aur param aashray",
+        ),
+      }),
+    ).toBe(
+      "2025-Dec-14_Surat Vesu_Hindi_SB_Bhagavatam — Nirbhayata aur param aashray_Radheshyam Das.mp3",
+    );
   });
 });

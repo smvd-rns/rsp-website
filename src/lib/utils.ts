@@ -531,6 +531,13 @@ export const formatDateToRecordingPrefix = (
   return `${yyyy}-${mmm}-${dd}`;
 };
 
+export const extractAudioExtension = (fileName?: string | null): string => {
+  const match = fileName
+    ?.trim()
+    .match(/\.(mp3|wav|m4a|aac|ogg|oga|opus|flac|wma|webm|mp4|m4b|aiff|alac)$/i);
+  return match ? match[1].toLowerCase() : "mp3";
+};
+
 export const formatRecordingAudioFilename = ({
   recordedAt,
   venueName,
@@ -571,11 +578,28 @@ export const formatRecordingAudioFilename = ({
   // 5. Title
   const titlePart = title.trim().replace(/[/\\?%*:|"<>_]/g, " ");
 
-  // 6. Speaker name (strip HG/HH prefix if present)
-  let cleanSpeaker = (speakerName || "Radheshyam Das")
-    .trim()
-    .replace(/[/\\?%*:|"<>_]/g, " ");
-  cleanSpeaker = cleanSpeaker.replace(/^(HG|HH)\s+/i, "");
+  // 6. Speaker name (strip HG/HH prefix per speaker and deduplicate)
+  const rawSpeakers = (speakerName || "Radheshyam Das")
+    .split(",")
+    .map((s) =>
+      s
+        .trim()
+        .replace(/[/\\?%*:|"<>_]/g, " ")
+        .replace(/^(HG|HH)\s+/i, "")
+        .trim(),
+    )
+    .filter(Boolean);
+  const seenSpeakers = new Set<string>();
+  const uniqueSpeakers: string[] = [];
+  for (const spk of rawSpeakers) {
+    const key = spk.toLowerCase();
+    if (!seenSpeakers.has(key)) {
+      seenSpeakers.add(key);
+      uniqueSpeakers.push(spk);
+    }
+  }
+  const cleanSpeaker =
+    uniqueSpeakers.length > 0 ? uniqueSpeakers.join(", ") : "Radheshyam Das";
 
   const ext = extension.replace(/^\./, "") || "mp3";
 

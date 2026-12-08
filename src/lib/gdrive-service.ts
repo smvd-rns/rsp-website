@@ -299,6 +299,56 @@ const isDriveItemActive = async (fileId: string): Promise<boolean> => {
 };
 
 /**
+ * Resolves an existing recording's Drive folder ID.
+ * If itemId is an active folder, returns it directly.
+ * If itemId is a file (e.g. legacy recordings where gdriveid stored the audio file ID),
+ * returns its active parent folder only if that parent is a 'rec_*' folder; otherwise null.
+ */
+const resolveExistingRecFolderId = async (
+  itemId: string,
+): Promise<string | null> => {
+  try {
+    const file = await driveFetch<{
+      id?: string;
+      mimeType?: string;
+      trashed?: boolean;
+      parents?: string[];
+    }>(
+      `/files/${itemId}?fields=id,mimeType,trashed,parents&supportsAllDrives=true`,
+    );
+    if (!file.id || file.trashed) {
+      return null;
+    }
+    if (file.mimeType === "application/vnd.google-apps.folder") {
+      return file.id;
+    }
+    const parentId = file.parents?.[0];
+    if (!parentId) {
+      return null;
+    }
+    const parent = await driveFetch<{
+      id?: string;
+      name?: string;
+      mimeType?: string;
+      trashed?: boolean;
+    }>(
+      `/files/${parentId}?fields=id,name,mimeType,trashed&supportsAllDrives=true`,
+    );
+    if (
+      parent.id &&
+      !parent.trashed &&
+      parent.mimeType === "application/vnd.google-apps.folder" &&
+      parent.name?.startsWith("rec_")
+    ) {
+      return parent.id;
+    }
+    return null;
+  } catch {
+    return null;
+  }
+};
+
+/**
  * Recursively resolves the folder hierarchy for a category across BOTH
  * 'Radheshyam Das' (audio/materials) AND 'Radheshyam Das Videos' (videos).
  * Returns { folderId, videoFolderId }.
@@ -423,15 +473,12 @@ export const resolveRecordingDualFolderIds = async (
   const cleanTitle = recordingTitle.trim().replace(/[/\\?%*:|"<>]/g, " ");
   const recFolderName = `rec_${cleanTitle}`;
 
-  let recAudioFolderId = existingFolderId || null;
-  let recVideoFolderId = existingVideoFolderId || null;
-
-  if (recAudioFolderId && !(await isDriveItemActive(recAudioFolderId))) {
-    recAudioFolderId = null;
-  }
-  if (recVideoFolderId && !(await isDriveItemActive(recVideoFolderId))) {
-    recVideoFolderId = null;
-  }
+  const recAudioFolderId = existingFolderId
+    ? await resolveExistingRecFolderId(existingFolderId)
+    : null;
+  const recVideoFolderId = existingVideoFolderId
+    ? await resolveExistingRecFolderId(existingVideoFolderId)
+    : null;
 
   const [resolvedAudio, resolvedVideo] = await Promise.all([
     (async () => {

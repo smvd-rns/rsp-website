@@ -27,6 +27,7 @@ import { getDB } from "@/lib/idb";
 import { toast } from "@/lib/toast";
 import {
   createLimiter,
+  extractAudioExtension,
   formatRecordingAudioFilename,
   parseYoutubeUrlOrToast,
 } from "@/lib/utils";
@@ -293,7 +294,7 @@ export default function EditRecordingPage({
       const needsUpload =
         Boolean(activeAudio.localFile) ||
         form.materials.some((m) => !m.deleted && Boolean(m.localFile));
-      if (needsUpload && !recFolderId) {
+      if (needsUpload) {
         setUploadProgress({
           active: true,
           phase: "preparing",
@@ -303,6 +304,7 @@ export default function EditRecordingPage({
         const res = await prepareRecordingUploadFolders(
           form.selectedParentId,
           form.name.trim(),
+          recFolderId,
         );
         recFolderId = res.folderId;
       }
@@ -349,8 +351,8 @@ export default function EditRecordingPage({
         "Lec";
 
       const ext = activeAudio.localFile
-        ? activeAudio.localFile.name.split(".").pop()?.toLowerCase() || "mp3"
-        : activeAudio.fileName?.split(".").pop()?.toLowerCase() || "mp3";
+        ? extractAudioExtension(activeAudio.localFile.name)
+        : extractAudioExtension(activeAudio.fileName);
 
       const formattedAudioName = formatRecordingAudioFilename({
         recordedAt: form.recordedAt,

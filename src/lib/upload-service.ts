@@ -335,9 +335,10 @@ export const syncCategoryFolders = async (
 export const prepareRecordingFolders = async (
   categoryId: number,
   title: string,
+  existingFolderId?: string | null,
 ) => {
   if (isGoogleDriveDirectEnabled()) {
-    return resolveRecordingDualFolderIds(categoryId, title);
+    return resolveRecordingDualFolderIds(categoryId, title, existingFolderId);
   }
   return { folderId: "", videoFolderId: "" };
 };
@@ -406,11 +407,20 @@ export const processRecordingUploads = async (
         }
       }
 
+      const audioIds = new Set(
+        (data.audios || []).map((a) => a.id).filter(Boolean),
+      );
+
       // Rename recording folders if title changed and folder already exists
-      if (recordingName && existingGdriveId && folderId === existingGdriveId) {
+      if (
+        recordingName &&
+        existingGdriveId &&
+        folderId &&
+        !audioIds.has(folderId)
+      ) {
         const cleanTitle = recordingName.trim().replace(/[/\\?%*:|"<>]/g, " ");
         try {
-          await renameDriveItem(existingGdriveId, `rec_${cleanTitle}`);
+          await renameDriveItem(folderId, `rec_${cleanTitle}`);
         } catch (fErr) {
           console.warn("[upload-service] Could not rename rec folder:", fErr);
         }
@@ -418,11 +428,12 @@ export const processRecordingUploads = async (
       if (
         recordingName &&
         existingVideoGdriveId &&
-        videoFolderId === existingVideoGdriveId
+        videoFolderId &&
+        videoFolderId !== data.videoGdriveId
       ) {
         const cleanTitle = recordingName.trim().replace(/[/\\?%*:|"<>]/g, " ");
         try {
-          await renameDriveItem(existingVideoGdriveId, `rec_${cleanTitle}`);
+          await renameDriveItem(videoFolderId, `rec_${cleanTitle}`);
         } catch (vfErr) {
           console.warn(
             "[upload-service] Could not rename rec video folder:",
