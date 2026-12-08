@@ -105,106 +105,129 @@ export const BottomNav = () => {
 
   return (
     <>
-      {/* Symmetrical 7-Item Mobile Navigation Bar (Matching Laptop Header Gradient) */}
+      {/* Symmetrical 7-Item Mobile Navigation Bar (Milky White with Dark Blue active highlight) */}
       <nav
         aria-label="Mobile Navigation"
-        className="fixed bottom-0 inset-x-0 z-40 border-t shadow-2xl md:hidden flex items-center justify-between px-1 h-16 pb-[env(safe-area-inset-bottom)] select-none text-white"
-        style={{
-          background: "var(--header-bg, linear-gradient(135deg, #c2410c 0%, #ea580c 50%, #d97706 100%))",
-          borderColor: "var(--header-border, rgba(180, 83, 9, 0.4))",
-        }}
+        className="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200/90 bg-[#f8fafc]/95 backdrop-blur-md shadow-[0_-6px_24px_-6px_rgba(15,23,42,0.12)] md:hidden flex items-center justify-between px-1.5 h-16 pb-[env(safe-area-inset-bottom)] select-none"
       >
         {/* 1. Home (Left 1) */}
         <Link
           href="/"
           className={cn(
-            "flex flex-col items-center justify-center flex-1 h-full py-1 text-[9px] font-semibold transition-all active:scale-95 rounded-xl mx-0.5",
+            "flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] transition-all active:scale-95",
             isHomeActive
-              ? "text-white font-bold bg-white/25 shadow-xs drop-shadow-xs ring-1 ring-white/30"
-              : "text-white/80 hover:text-white hover:bg-white/10"
+              ? "text-[#1e3a8a] font-bold"
+              : "text-slate-500 hover:text-slate-800 font-medium"
           )}
           prefetch={false}
         >
-          <Home className={cn("w-4.5 h-4.5 mb-0.5", isHomeActive ? "stroke-[2.6]" : "stroke-[2]")} />
+          <span
+            className={cn(
+              "flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5 transition-all",
+              isHomeActive && "bg-[#1e3a8a]/12"
+            )}
+          >
+            <Home className={cn("w-4 h-4", isHomeActive ? "stroke-[2.5]" : "stroke-[1.9]")} />
+          </span>
           <span>Home</span>
         </Link>
 
-        {/* 2. Books (Left 2) */}
+        {/* 2. Courses (Left 2) */}
+        <a
+          href="https://courses.radheshyamdas.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] font-medium text-slate-500 hover:text-slate-800 transition-all active:scale-95"
+        >
+          <span className="flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5">
+            <GraduationCap className="w-4 h-4 stroke-[1.9]" />
+          </span>
+          <span>Courses</span>
+        </a>
+
+        {/* 3. Books (Left 3) */}
         <a
           href="https://voicepublication.in/collections/radheshyam-das-books"
           target="_blank"
           rel="noopener noreferrer"
-          className="flex flex-col items-center justify-center flex-1 h-full py-1 text-[9px] font-semibold text-white/80 hover:text-white transition-all active:scale-95 rounded-xl mx-0.5 hover:bg-white/10"
+          className="flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] font-medium text-slate-500 hover:text-slate-800 transition-all active:scale-95"
         >
-          <BookOpen className="w-4.5 h-4.5 mb-0.5" />
+          <span className="flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5">
+            <BookOpen className="w-4 h-4 stroke-[1.9]" />
+          </span>
           <span>Books</span>
         </a>
 
-        {/* 3. Photo Gallery (Left 3) */}
+        {/* 4. SEARCH (DEAD CENTER - Elevated Dark Blue Button) */}
+        <button
+          type="button"
+          onClick={handleSearchClick}
+          className="flex flex-col items-center justify-center flex-1 h-full py-0.5 group active:scale-95 transition-transform cursor-pointer"
+          aria-label="Search discourses"
+        >
+          <div className="w-11 h-11 rounded-full bg-[#1e3a8a] text-white shadow-lg shadow-blue-950/25 ring-4 ring-[#f8fafc] flex items-center justify-center -translate-y-2 transition-all">
+            <Search className="w-5 h-5 stroke-[2.5]" />
+          </div>
+          <span className="text-[10px] font-bold text-[#1e3a8a] -translate-y-1">Search</span>
+        </button>
+
+        {/* 5. Gallery (Right 1) */}
         <Link
           href="/photo-gallery"
           className={cn(
-            "flex flex-col items-center justify-center flex-1 h-full py-1 text-[9px] font-semibold transition-all active:scale-95 rounded-xl mx-0.5",
+            "flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] transition-all active:scale-95",
             isGalleryActive
-              ? "text-white font-bold bg-white/25 shadow-xs drop-shadow-xs ring-1 ring-white/30"
-              : "text-white/80 hover:text-white hover:bg-white/10"
+              ? "text-[#1e3a8a] font-bold"
+              : "text-slate-500 hover:text-slate-800 font-medium"
           )}
           prefetch={false}
         >
-          <Images className={cn("w-4.5 h-4.5 mb-0.5", isGalleryActive ? "stroke-[2.6]" : "stroke-[2]")} />
+          <span
+            className={cn(
+              "flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5 transition-all",
+              isGalleryActive && "bg-[#1e3a8a]/12"
+            )}
+          >
+            <Images className={cn("w-4 h-4", isGalleryActive ? "stroke-[2.5]" : "stroke-[1.9]")} />
+          </span>
           <span>Gallery</span>
-      </Link>
+        </Link>
 
-      {/* 4. SEARCH (DEAD CENTER - Elevated Prominent Button) */}
-      <button
-        type="button"
-        onClick={handleSearchClick}
-        className="flex flex-col items-center justify-center flex-1 h-full py-0.5 group active:scale-95 transition-transform cursor-pointer"
-        aria-label="Search discourses"
-      >
-        <div className="w-11 h-11 rounded-full bg-white text-orange-600 shadow-xl shadow-black/25 ring-3 ring-white/35 flex items-center justify-center -translate-y-2 transition-all">
-          <Search className="w-5 h-5 stroke-[2.6]" />
-        </div>
-        <span className="text-[9px] font-bold text-white -translate-y-1 drop-shadow-xs">Search</span>
-      </button>
+        {/* 6. Donate (Right 2) */}
+        <a
+          href="http://cvms.radheshyamdas.com/"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] font-medium text-slate-500 hover:text-slate-800 transition-all active:scale-95"
+        >
+          <span className="flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5">
+            <Heart className="w-4 h-4 stroke-[1.9]" />
+          </span>
+          <span>Donate</span>
+        </a>
 
-      {/* 5. Courses (Right 1) */}
-      <a
-        href="https://courses.radheshyamdas.com/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex flex-col items-center justify-center flex-1 h-full py-1 text-[9px] font-semibold text-white/80 hover:text-white transition-all active:scale-95 rounded-xl mx-0.5 hover:bg-white/10"
-      >
-        <GraduationCap className="w-4.5 h-4.5 mb-0.5" />
-        <span>Courses</span>
-      </a>
-
-      {/* 6. Donate (Right 2) */}
-      <a
-        href="http://cvms.radheshyamdas.com/"
-        target="_blank"
-        rel="noopener noreferrer"
-        className="flex flex-col items-center justify-center flex-1 h-full py-1 text-[9px] font-semibold text-white/90 hover:text-white transition-all active:scale-95 rounded-xl mx-0.5 hover:bg-white/10"
-      >
-        <Heart className="w-4.5 h-4.5 mb-0.5 fill-white/30 stroke-white stroke-[2.2]" />
-        <span>Donate</span>
-      </a>
-
-      {/* 7. More (Right 3) */}
-      <button
-        type="button"
-        onClick={() => setMoreOpen(true)}
-        className={cn(
-          "flex flex-col items-center justify-center flex-1 h-full py-1 text-[9px] font-semibold transition-all active:scale-95 cursor-pointer rounded-xl mx-0.5",
-          isMoreActive
-            ? "text-white font-bold bg-white/25 shadow-xs drop-shadow-xs ring-1 ring-white/30"
-            : "text-white/80 hover:text-white hover:bg-white/10",
-        )}
-      >
-        <Grid className={cn("w-4.5 h-4.5 mb-0.5", isMoreActive ? "stroke-[2.6]" : "stroke-[2]")} />
-        <span>More</span>
-      </button>
-    </nav >
+        {/* 7. More (Right 3) */}
+        <button
+          type="button"
+          onClick={() => setMoreOpen(true)}
+          className={cn(
+            "flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] transition-all active:scale-95 cursor-pointer",
+            isMoreActive
+              ? "text-[#1e3a8a] font-bold"
+              : "text-slate-500 hover:text-slate-800 font-medium",
+          )}
+        >
+          <span
+            className={cn(
+              "flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5 transition-all",
+              isMoreActive && "bg-[#1e3a8a]/12"
+            )}
+          >
+            <Grid className={cn("w-4 h-4", isMoreActive ? "stroke-[2.5]" : "stroke-[1.9]")} />
+          </span>
+          <span>More</span>
+        </button>
+      </nav>
 
       {/* Guest Sign-in Modal */ }
       < AuthModal isOpen = { authOpen } onClose = {() => setAuthOpen(false)} />
