@@ -41,15 +41,43 @@ const RESEND_FROM_EMAIL =
   process.env.RESEND_FROM_EMAIL || "RSP Admin <noreply@radheshyamdas.com>";
 
 /**
- * Unified email delivery: uses Resend HTTPS API when RESEND_API_KEY is set
- * (avoids DigitalOcean outbound SMTP port blocks), otherwise falls back to SMTP
- * with automatic port 465 retry on 587 connection timeout.
+ * Unified email delivery:
+ * 1. Uses VERCEL_EMAIL_SERVICE_URL (Gmail SMTP microservice over HTTPS 443) when set,
+ *    avoiding DigitalOcean's outbound SMTP port blocks.
+ * 2. Uses Resend HTTPS API when RESEND_API_KEY is set.
+ * 3. Falls back to direct Gmail/SMTP with automatic port 465 retry on timeout.
  */
 async function deliverEmail(options: {
   to: string | string[];
   subject: string;
   html: string;
 }) {
+  const serviceUrl = stripQuotes(process.env.VERCEL_EMAIL_SERVICE_URL);
+  if (serviceUrl) {
+    const apiKey = stripQuotes(process.env.EMAIL_API_KEY);
+    const res = await fetch(serviceUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "x-api-key": apiKey,
+      },
+      body: JSON.stringify({
+        to: options.to,
+        subject: options.subject,
+        html: options.html,
+        from: FROM_EMAIL,
+      }),
+    });
+
+    if (!res.ok) {
+      const errText = await res.text().catch(() => "");
+      throw new Error(
+        `Email microservice failed (${res.status}): ${errText || res.statusText}`,
+      );
+    }
+    return res.json().catch(() => ({ ok: true }));
+  }
+
   if (process.env.RESEND_API_KEY) {
     const { Resend } = await import("resend");
     const resend = new Resend(process.env.RESEND_API_KEY);
@@ -303,9 +331,18 @@ export async function sendRoleApprovedEmailToUser(details: {
       return { sent: false, error: "Invalid recipient email" };
     }
 
-    if (!process.env.RESEND_API_KEY && !process.env.SMTP_PASS) {
-      console.warn("[EmailService] Neither RESEND_API_KEY nor SMTP_PASS is configured.");
-      return { sent: false, error: "Neither RESEND_API_KEY nor SMTP_PASS is configured on server" };
+    if (
+      !process.env.VERCEL_EMAIL_SERVICE_URL &&
+      !process.env.RESEND_API_KEY &&
+      !process.env.SMTP_PASS
+    ) {
+      console.warn(
+        "[EmailService] Neither VERCEL_EMAIL_SERVICE_URL, RESEND_API_KEY, nor SMTP_PASS is configured.",
+      );
+      return {
+        sent: false,
+        error: "Email service is not configured on server",
+      };
     }
 
     const portalUrl = SITE_URL.replace(/\/+$/, "");
