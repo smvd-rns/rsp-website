@@ -2,7 +2,9 @@
 
 import {
   BarChart3,
+  BookOpen,
   CalendarDays,
+  ChevronDown,
   ChevronRight,
   Flag,
   FlaskConical,
@@ -20,6 +22,7 @@ import {
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useState } from "react";
 
 import {
   Sidebar,
@@ -39,7 +42,7 @@ import {
   useServiceInterestsCount,
 } from "@/hooks/use-counts";
 
-const items = [
+const coreItems = [
   {
     title: "Dashboard",
     url: "/admin",
@@ -53,34 +56,6 @@ const items = [
     icon: FolderTree,
     color: "text-sky-700",
     bg: "bg-sky-500/15",
-  },
-  {
-    title: "Audio Encoding Lab",
-    url: "/admin/recordings/experiment",
-    icon: FlaskConical,
-    color: "text-teal-700",
-    bg: "bg-teal-500/15",
-  },
-  {
-    title: "Events & Yatras",
-    url: "/admin/events",
-    icon: CalendarDays,
-    color: "text-indigo-700",
-    bg: "bg-indigo-500/15",
-  },
-  {
-    title: "HG RSP Calendar",
-    url: "/admin/calendar",
-    icon: CalendarDays,
-    color: "text-amber-700",
-    bg: "bg-amber-500/15",
-  },
-  {
-    title: "Service Center",
-    url: "/admin/services",
-    icon: Settings,
-    color: "text-purple-700",
-    bg: "bg-purple-500/15",
   },
   {
     title: "User Management",
@@ -125,6 +100,51 @@ const items = [
     bg: "bg-amber-500/15",
   },
   {
+    title: "Trash & Archive",
+    url: "/admin/trash",
+    icon: Trash2,
+    color: "text-stone-700",
+    bg: "bg-stone-500/15",
+  },
+];
+
+const moreItems = [
+  {
+    title: "Books Sync",
+    url: "/admin/books",
+    icon: BookOpen,
+    color: "text-orange-700",
+    bg: "bg-orange-500/15",
+  },
+  {
+    title: "Audio Encoding Lab",
+    url: "/admin/recordings/experiment",
+    icon: FlaskConical,
+    color: "text-teal-700",
+    bg: "bg-teal-500/15",
+  },
+  {
+    title: "Events & Yatras",
+    url: "/admin/events",
+    icon: CalendarDays,
+    color: "text-indigo-700",
+    bg: "bg-indigo-500/15",
+  },
+  {
+    title: "HG RSP Calendar",
+    url: "/admin/calendar",
+    icon: CalendarDays,
+    color: "text-amber-700",
+    bg: "bg-amber-500/15",
+  },
+  {
+    title: "Service Center",
+    url: "/admin/services",
+    icon: Settings,
+    color: "text-purple-700",
+    bg: "bg-purple-500/15",
+  },
+  {
     title: "Link Redirects",
     url: "/admin/redirects",
     icon: LinkIcon,
@@ -138,13 +158,6 @@ const items = [
     color: "text-fuchsia-700",
     bg: "bg-fuchsia-500/15",
   },
-  {
-    title: "Trash & Archive",
-    url: "/admin/trash",
-    icon: Trash2,
-    color: "text-stone-700",
-    bg: "bg-stone-500/15",
-  },
 ];
 
 export const AdminSidebar = () => {
@@ -152,6 +165,79 @@ export const AdminSidebar = () => {
   const { data: pendingCount } = usePendingRequestsCount();
   const { data: activeQueriesCount } = useActiveQueriesCount();
   const { data: serviceInterestsCount } = useServiceInterestsCount();
+
+  const isInMoreSection = moreItems.some(
+    (item) => pathname === item.url || pathname.startsWith(`${item.url}/`),
+  );
+  const [moreOpen, setMoreOpen] = useState(isInMoreSection);
+
+  const renderMenuItems = (list: typeof coreItems) =>
+    list.map((item) => {
+      const isActive =
+        item.url === "/admin"
+          ? pathname === "/admin"
+          : pathname === item.url || pathname.startsWith(`${item.url}/`);
+
+      const count =
+        item.title === "Service Center"
+          ? serviceInterestsCount
+          : item.title === "User Management"
+            ? pendingCount
+            : item.title === "Support Tickets"
+              ? activeQueriesCount
+              : undefined;
+
+      const hasCount = count !== undefined && count > 0;
+
+      const countBg =
+        item.title === "Service Center"
+          ? "bg-purple-600"
+          : item.title === "User Management"
+            ? "bg-emerald-600"
+            : "bg-amber-600";
+
+      return (
+        <SidebarMenuItem key={item.title}>
+          <Link
+            href={item.url}
+            prefetch={false}
+            className={`h-10 rounded-xl px-2.5 transition-all text-xs font-medium cursor-pointer flex items-center w-full min-w-0 ${
+              isActive
+                ? "bg-linear-to-r from-orange-500/15 via-amber-500/10 to-orange-500/5 text-orange-950 font-bold shadow-2xs border border-orange-200/80 border-l-4 border-l-orange-600"
+                : "hover:bg-orange-50/60 text-stone-600 hover:text-stone-900 border border-transparent"
+            }`}
+          >
+            <div
+              className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform relative ${item.bg} ${item.color}`}
+            >
+              <item.icon className="w-3.5 h-3.5" />
+              {hasCount && (
+                <span
+                  className={`sidebar-collapsed-dot absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${countBg} ring-2 ring-sidebar shadow-xs`}
+                />
+              )}
+            </div>
+
+            <div className="sidebar-expandable-content flex items-center justify-between flex-1 min-w-0 ml-2.5">
+              <span className="truncate">{item.title}</span>
+
+              <div className="flex items-center gap-1.5 shrink-0 ml-2">
+                {hasCount && (
+                  <span
+                    className={`flex h-4.5 min-w-[18px] items-center justify-center rounded-full ${countBg} px-1 text-[9px] font-bold text-white shadow-2xs`}
+                  >
+                    {count}
+                  </span>
+                )}
+                {isActive && (
+                  <ChevronRight className="w-3.5 h-3.5 text-orange-600 font-bold" />
+                )}
+              </div>
+            </div>
+          </Link>
+        </SidebarMenuItem>
+      );
+    });
 
   return (
     <Sidebar
@@ -190,75 +276,31 @@ export const AdminSidebar = () => {
           </SidebarGroupLabel>
           <SidebarGroupContent>
             <SidebarMenu className="gap-1">
-              {items.map((item) => {
-                const isActive =
-                  item.url === "/admin"
-                    ? pathname === "/admin"
-                    : pathname === item.url ||
-                      pathname.startsWith(`${item.url}/`);
-
-                const count =
-                  item.title === "Service Center"
-                    ? serviceInterestsCount
-                    : item.title === "User Management"
-                      ? pendingCount
-                      : item.title === "Support Tickets"
-                        ? activeQueriesCount
-                        : undefined;
-
-                const hasCount = count !== undefined && count > 0;
-
-                const countBg =
-                  item.title === "Service Center"
-                    ? "bg-purple-600"
-                    : item.title === "User Management"
-                      ? "bg-emerald-600"
-                      : "bg-amber-600";
-
-                return (
-                  <SidebarMenuItem key={item.title}>
-                    <Link
-                      href={item.url}
-                      prefetch={false}
-                      className={`h-10 rounded-xl px-2.5 transition-all text-xs font-medium cursor-pointer flex items-center w-full min-w-0 ${
-                        isActive
-                          ? "bg-linear-to-r from-orange-500/15 via-amber-500/10 to-orange-500/5 text-orange-950 font-bold shadow-2xs border border-orange-200/80 border-l-4 border-l-orange-600"
-                          : "hover:bg-orange-50/60 text-stone-600 hover:text-stone-900 border border-transparent"
-                      }`}
-                    >
-                      <div
-                        className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-transform relative ${item.bg} ${item.color}`}
-                      >
-                        <item.icon className="w-3.5 h-3.5" />
-                        {hasCount && (
-                          <span
-                            className={`sidebar-collapsed-dot absolute -top-0.5 -right-0.5 w-2.5 h-2.5 rounded-full ${countBg} ring-2 ring-sidebar shadow-xs`}
-                          />
-                        )}
-                      </div>
-
-                      <div className="sidebar-expandable-content flex items-center justify-between flex-1 min-w-0 ml-2.5">
-                        <span className="truncate">{item.title}</span>
-
-                        <div className="flex items-center gap-1.5 shrink-0 ml-2">
-                          {hasCount && (
-                            <span
-                              className={`flex h-4.5 min-w-[18px] items-center justify-center rounded-full ${countBg} px-1 text-[9px] font-bold text-white shadow-2xs`}
-                            >
-                              {count}
-                            </span>
-                          )}
-                          {isActive && (
-                            <ChevronRight className="w-3.5 h-3.5 text-orange-600 font-bold" />
-                          )}
-                        </div>
-                      </div>
-                    </Link>
-                  </SidebarMenuItem>
-                );
-              })}
+              {renderMenuItems(coreItems)}
             </SidebarMenu>
           </SidebarGroupContent>
+        </SidebarGroup>
+
+        <SidebarGroup className="p-0 mt-3 pt-3 border-t border-border/60">
+          <button
+            type="button"
+            onClick={() => setMoreOpen((prev) => !prev)}
+            className="flex items-center justify-between w-full px-2 mb-1 text-xxs uppercase tracking-wider font-bold text-stone-500 hover:text-stone-800 cursor-pointer sidebar-expandable-content"
+          >
+            <span>More</span>
+            {moreOpen ? (
+              <ChevronDown className="w-3.5 h-3.5" />
+            ) : (
+              <ChevronRight className="w-3.5 h-3.5" />
+            )}
+          </button>
+          {moreOpen && (
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-1">
+                {renderMenuItems(moreItems)}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          )}
         </SidebarGroup>
       </SidebarContent>
       <SidebarRail />

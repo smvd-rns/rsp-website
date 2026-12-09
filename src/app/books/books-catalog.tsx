@@ -5,14 +5,19 @@ import {
   ChevronLeft,
   ChevronRight,
   ExternalLink,
+  RefreshCw,
   Search,
   ShoppingBag,
   Sparkles,
   X,
 } from "lucide-react";
+import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
+import { toast } from "sonner";
+import { useSession } from "@/components/providers";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { ADMIN_ROLE_ID } from "@/constants";
 import { cn } from "@/lib/utils";
 
 export interface BookVariant {
@@ -243,11 +248,47 @@ const BookCard = ({ book, index, onSelect }: BookCardProps) => {
 };
 
 export const BooksCatalog = ({ books }: BooksCatalogProps) => {
+  const router = useRouter();
+  const { session } = useSession();
+  const userRole = Number(
+    session?.user?.app_metadata?.["role_id"] ??
+      session?.user?.user_metadata?.["role"] ??
+      0,
+  );
+  const isAdmin =
+    userRole === ADMIN_ROLE_ID ||
+    userRole === 1 ||
+    userRole === 8 ||
+    session?.user?.user_metadata?.["role"] === "admin";
+
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<SortOption>("featured");
   const [selectedBook, setSelectedBook] = useState<BookProduct | null>(null);
   const [modalImgIndex, setModalImgIndex] = useState(0);
   const [selectedVariantIndex, setSelectedVariantIndex] = useState(0);
+  const [syncing, setSyncing] = useState(false);
+
+  const handleAdminSync = async () => {
+    setSyncing(true);
+    try {
+      const res = await fetch("/api/admin/books/sync", { method: "POST" });
+      const data = (await res.json()) as {
+        success?: boolean;
+        count?: number;
+        error?: string;
+      };
+      if (!res.ok || !data.success) {
+        toast.error(data.error || "Failed to sync books");
+        return;
+      }
+      toast.success(`Synced ${data.count ?? 0} books from VOICE Publication`);
+      router.refresh();
+    } catch {
+      toast.error("Network error while syncing books");
+    } finally {
+      setSyncing(false);
+    }
+  };
 
   const openBookModal = (book: BookProduct) => {
     setSelectedBook(book);
@@ -341,6 +382,21 @@ export const BooksCatalog = ({ books }: BooksCatalogProps) => {
                   {filteredBooks.length}{" "}
                   {filteredBooks.length === 1 ? "book" : "books"}
                 </span>
+                {isAdmin && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={handleAdminSync}
+                    disabled={syncing}
+                    className="shrink-0"
+                  >
+                    <RefreshCw
+                      className={cn("mr-1.5 h-3.5 w-3.5", syncing && "animate-spin")}
+                    />
+                    {syncing ? "Syncing..." : "Sync Books"}
+                  </Button>
+                )}
               </div>
             </div>
           </div>

@@ -1,8 +1,12 @@
+"use client";
+
 import {
   ArrowRight,
   BarChart3,
   BookOpen,
   CalendarDays,
+  ChevronDown,
+  ChevronRight,
   FileAudio,
   Flag,
   FlaskConical,
@@ -20,6 +24,7 @@ import {
   Users,
 } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -278,6 +283,8 @@ const adminSections: AdminSectionConfig[] = [
 ];
 
 export default function AdminDashboard() {
+  const [moreOpen, setMoreOpen] = useState(false);
+
   return (
     <div className="flex flex-col gap-8 max-w-7xl mx-auto w-full pb-12">
       {/* Warm Saffron Hero Console Header */}
@@ -342,69 +349,120 @@ export default function AdminDashboard() {
       </div>
 
       {/* Main Grid: Colorful Section Cards */}
-      <div className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-bold font-heading tracking-tight text-stone-900 flex items-center gap-2">
-            <Sparkles className="w-4.5 h-4.5 text-orange-600" />
-            <span>Management Workspaces</span>
-          </h2>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 border border-orange-200">
-            {adminSections.length} Active Workspaces
-          </span>
-        </div>
+      <div className="flex flex-col gap-8">
+        {(() => {
+          const MORE_URLS = new Set([
+            "/admin/books",
+            "/admin/recordings/experiment",
+            "/admin/events",
+            "/admin/calendar",
+            "/admin/services",
+            "/admin/redirects",
+            "/admin/feature-flags",
+          ]);
+          const coreSections = adminSections.filter(
+            (s) => !MORE_URLS.has(s.url),
+          );
+          const moreSections = adminSections.filter((s) =>
+            MORE_URLS.has(s.url),
+          );
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4.5">
-          {adminSections.map((section) => {
-            const Icon = section.icon;
-            return (
-              <Link
-                key={section.title}
-                href={section.url}
-                prefetch={false}
-                className="group focus:outline-hidden"
-              >
-                <Card
-                  className={`h-full p-5 rounded-2xl border-2 transition-all duration-200 flex flex-col justify-between shadow-2xs hover:shadow-md hover:-translate-y-0.5 ${section.theme.border} ${section.theme.cardBg}`}
-                >
-                  <div className="flex flex-col gap-3.5">
-                    <div className="flex items-start justify-between">
-                      <div
-                        className={`w-11 h-11 rounded-xl flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 ${section.theme.iconBg}`}
-                      >
-                        <Icon className="w-5 h-5" />
+          const renderSectionCards = (list: AdminSectionConfig[]) => (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4.5">
+              {list.map((section) => {
+                const Icon = section.icon;
+                return (
+                  <Link
+                    key={section.title}
+                    href={section.url}
+                    prefetch={false}
+                    className="group focus:outline-hidden"
+                  >
+                    <Card
+                      className={`h-full p-5 rounded-2xl border-2 transition-all duration-200 flex flex-col justify-between shadow-2xs hover:shadow-md hover:-translate-y-0.5 ${section.theme.border} ${section.theme.cardBg}`}
+                    >
+                      <div className="flex flex-col gap-3.5">
+                        <div className="flex items-start justify-between">
+                          <div
+                            className={`w-11 h-11 rounded-xl flex items-center justify-center shadow-xs transition-transform group-hover:scale-105 ${section.theme.iconBg}`}
+                          >
+                            <Icon className="w-5 h-5" />
+                          </div>
+                          {section.badge && (
+                            <Badge
+                              variant="secondary"
+                              className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${section.theme.badgeStyle}`}
+                            >
+                              {section.badge}
+                            </Badge>
+                          )}
+                        </div>
+
+                        <div className="flex flex-col gap-1">
+                          <h3 className="font-bold text-base tracking-tight text-stone-900 group-hover:text-orange-700 transition-colors">
+                            {section.title}
+                          </h3>
+                          <p className="text-xs font-semibold text-stone-600">
+                            {section.subtitle}
+                          </p>
+                          <p className="text-xs text-stone-500 mt-1 line-clamp-2 leading-relaxed">
+                            {section.description}
+                          </p>
+                        </div>
                       </div>
-                      {section.badge && (
-                        <Badge
-                          variant="secondary"
-                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${section.theme.badgeStyle}`}
-                        >
-                          {section.badge}
-                        </Badge>
-                      )}
-                    </div>
 
-                    <div className="flex flex-col gap-1">
-                      <h3 className="font-bold text-base tracking-tight text-stone-900 group-hover:text-orange-700 transition-colors">
-                        {section.title}
-                      </h3>
-                      <p className="text-xs font-semibold text-stone-600">
-                        {section.subtitle}
-                      </p>
-                      <p className="text-xs text-stone-500 mt-1 line-clamp-2 leading-relaxed">
-                        {section.description}
-                      </p>
-                    </div>
-                  </div>
+                      <div className="mt-4 pt-3 border-t border-stone-200/60 flex items-center justify-between text-xs font-bold">
+                        <span className={section.theme.accent}>
+                          Open Workspace
+                        </span>
+                        <ArrowRight className="w-3.5 h-3.5 text-stone-400 group-hover:translate-x-1 group-hover:text-stone-900 transition-all" />
+                      </div>
+                    </Card>
+                  </Link>
+                );
+              })}
+            </div>
+          );
 
-                  <div className="mt-4 pt-3 border-t border-stone-200/60 flex items-center justify-between text-xs font-bold">
-                    <span className={section.theme.accent}>Open Workspace</span>
-                    <ArrowRight className="w-3.5 h-3.5 text-stone-400 group-hover:translate-x-1 group-hover:text-stone-900 transition-all" />
-                  </div>
-                </Card>
-              </Link>
-            );
-          })}
-        </div>
+          return (
+            <>
+              <div className="flex flex-col gap-4">
+                <div className="flex items-center justify-between">
+                  <h2 className="text-lg font-bold font-heading tracking-tight text-stone-900 flex items-center gap-2">
+                    <Sparkles className="w-4.5 h-4.5 text-orange-600" />
+                    <span>Management Workspaces</span>
+                  </h2>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 border border-orange-200">
+                    {coreSections.length} Core Workspaces
+                  </span>
+                </div>
+                {renderSectionCards(coreSections)}
+              </div>
+
+              <div className="flex flex-col gap-4 pt-4 border-t border-border/70">
+                <button
+                  type="button"
+                  onClick={() => setMoreOpen((prev) => !prev)}
+                  className="flex items-center justify-between w-full text-left group cursor-pointer"
+                >
+                  <h2 className="text-lg font-bold font-heading tracking-tight text-stone-900 flex items-center gap-2 group-hover:text-orange-700 transition-colors">
+                    <Settings className="w-4.5 h-4.5 text-stone-600 group-hover:text-orange-600 transition-colors" />
+                    <span>More</span>
+                    {moreOpen ? (
+                      <ChevronDown className="w-4 h-4 text-stone-500" />
+                    ) : (
+                      <ChevronRight className="w-4 h-4 text-stone-500" />
+                    )}
+                  </h2>
+                  <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-stone-100 text-stone-700 border border-stone-200 group-hover:bg-orange-50 group-hover:text-orange-800 group-hover:border-orange-200 transition-colors">
+                    {moreSections.length} Tools
+                  </span>
+                </button>
+                {moreOpen && renderSectionCards(moreSections)}
+              </div>
+            </>
+          );
+        })()}
       </div>
     </div>
   );
