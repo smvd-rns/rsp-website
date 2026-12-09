@@ -1,6 +1,7 @@
 import {
   ArrowRight,
   BarChart3,
+  BookOpen,
   CalendarDays,
   FileAudio,
   Flag,
@@ -124,6 +125,23 @@ const adminSections: AdminSectionConfig[] = [
       cardBg: "bg-indigo-50/35 hover:bg-indigo-50/70",
       accent: "text-indigo-700",
       badgeStyle: "bg-indigo-100 text-indigo-800 border-indigo-300",
+    },
+  },
+  {
+    title: "Books Catalog Sync",
+    subtitle: "VOICE Publication",
+    description:
+      "Rescan voicepublication.in to immediately refresh book covers, prices, series options, and descriptions.",
+    url: "/admin/books",
+    icon: BookOpen,
+    badge: "Auto + Manual",
+    theme: {
+      iconBg: "bg-orange-500/15 text-orange-700",
+      iconColor: "text-orange-700",
+      border: "border-orange-200/90 hover:border-orange-400",
+      cardBg: "bg-orange-50/35 hover:bg-orange-50/70",
+      accent: "text-orange-700",
+      badgeStyle: "bg-orange-100 text-orange-800 border-orange-300",
     },
   },
   {

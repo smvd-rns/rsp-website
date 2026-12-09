@@ -38,7 +38,7 @@ const fetchRadheshyamDasBooks = async (): Promise<BookProduct[]> => {
   try {
     const res = await fetch(
       "https://voicepublication.in/collections/radheshyam-das-books/products.json?limit=250",
-      { next: { revalidate: 3600 } },
+      { next: { revalidate: 604800 } }, // Cache for 7 days (weekly)
     );
     if (!res.ok) return [];
     const data = (await res.json()) as { products?: ShopifyProduct[] };
