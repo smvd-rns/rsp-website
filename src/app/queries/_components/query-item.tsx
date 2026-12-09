@@ -54,9 +54,9 @@ export const QueryItem = ({
   const formattedCreated = formatQueryDate(q.created_at);
 
   return (
-    <div className="flex flex-col h-full overflow-hidden">
+    <div className="flex flex-col h-full w-full min-w-0 overflow-hidden">
       {/* Ticket Header & Actions Bar */}
-      <div className="border-b border-border/40 p-4 bg-muted/20 flex flex-col gap-3">
+      <div className="border-b border-border p-3.5 sm:px-6 sm:py-4 bg-muted/20 flex flex-col gap-3 shrink-0 min-w-0">
         <div className="flex items-center justify-between gap-2 flex-wrap">
           <div className="flex items-center gap-2 flex-wrap">
             {onBack && (
@@ -121,8 +121,8 @@ export const QueryItem = ({
           </div>
         </div>
 
-        <div className="flex flex-col gap-1">
-          <h2 className="text-lg font-bold font-heading leading-snug">
+        <div className="flex flex-col gap-1 min-w-0">
+          <h2 className="text-base sm:text-lg font-bold font-heading leading-snug break-words">
             {q.subject}
           </h2>
           {formattedCreated && (
@@ -139,18 +139,18 @@ export const QueryItem = ({
 
       {/* Scrollable Conversation Content */}
       <div
-        className="flex-1 overflow-y-auto p-4 flex flex-col gap-4"
+        className="flex-1 min-w-0 overflow-y-auto overflow-x-hidden p-3.5 sm:p-5 flex flex-col gap-4"
         style={{ minHeight: 0 }}
       >
         {/* Original Query Message */}
-        <div className="bg-card border border-border/40 rounded-lg p-4 flex flex-col gap-2">
-          <div className="flex items-center justify-between text-xs text-muted-foreground border-b border-border/40 pb-2">
+        <div className="bg-card border border-border rounded-xl p-3.5 sm:p-4 flex flex-col gap-2 shadow-2xs min-w-0 overflow-hidden">
+          <div className="flex items-center justify-between gap-2 text-xs text-muted-foreground border-b border-border/70 pb-2">
             <span className="font-bold text-foreground">Original Query</span>
             {formattedCreated && (
-              <span suppressHydrationWarning>{formattedCreated}</span>
+              <span suppressHydrationWarning className="shrink-0">{formattedCreated}</span>
             )}
           </div>
-          <QueryMarkdown content={q.message} className="p-2" />
+          <QueryMarkdown content={q.message} className="p-1 sm:p-2 break-words" />
           <QueryAttachmentList
             attachments={q.attachments as unknown as QueryAttachment[]}
           />
@@ -161,7 +161,7 @@ export const QueryItem = ({
       </div>
 
       {/* Bottom Composer / Closed Status Banner */}
-      <div className="border-t border-border/40 p-4 bg-muted/5 shrink-0">
+      <div className="border-t border-border p-3.5 sm:p-4 bg-muted/10 shrink-0 min-w-0">
         {!isClosed ? (
           <div className="flex flex-col gap-2">
             {submitError && (

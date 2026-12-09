@@ -1,0 +1,149 @@
+const GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta";
+export const GEMINI_EXTRACT_MODEL = "gemini-3.1-flash-lite-preview";
+export const GEMINI_FALLBACK_MODELS = [
+  "gemini-3.1-flash-lite-preview",
+  "gemini-2.5-flash-lite",
+  "gemini-flash-lite-latest",
+  "gemini-3-flash-preview",
+  "gemini-flash-latest",
+];
+export const GEMINI_EMBED_MODEL = "gemini-embedding-001";
+export const GEMINI_EMBED_DIMS = 768;
+
+let roundRobinIndex = 0;
+
+export const getGeminiKeys = (): string[] => {
+  const multi = process.env.GEMINI_API_KEYS || "";
+  const single = process.env.GEMINI_API_KEY || "";
+  return [...multi.split(","), single]
+    .map((k) => k.trim())
+    .filter(Boolean)
+    .filter((k, idx, arr) => arr.indexOf(k) === idx);
+};
+
+const fetchWithKeyRotation = async <T>(
+  path: string,
+  body: Record<string, unknown>,
+): Promise<T> => {
+  const keys = getGeminiKeys();
+  if (keys.length === 0) {
+    throw new Error("No GEMINI_API_KEYS or GEMINI_API_KEY configured");
+  }
+
+  const start = roundRobinIndex % keys.length;
+  roundRobinIndex = (roundRobinIndex + 1) % keys.length;
+
+  let lastError: Error | null = null;
+  for (let attempt = 0; attempt < keys.length; attempt++) {
+    const key = keys[(start + attempt) % keys.length];
+    try {
+      const res = await fetch(`${GEMINI_BASE}/${path}?key=${key}`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(body),
+      });
+
+      if (res.status === 429 || res.status === 503) {
+        const errText = await res.text();
+        lastError = new Error(
+          `Gemini rate/capacity error (${res.status}): ${errText.slice(0, 200)}`,
+        );
+        continue;
+      }
+
+      if (!res.ok) {
+        const errText = await res.text();
+        throw new Error(
+          `Gemini API error (${res.status}): ${errText.slice(0, 300)}`,
+        );
+      }
+
+      return (await res.json()) as T;
+    } catch (err) {
+      lastError = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+
+  throw lastError ?? new Error("All Gemini API keys failed");
+};
+
+interface GenerateContentResponse {
+  candidates?: Array<{
+    content?: {
+      parts?: Array<{ text?: string }>;
+    };
+  }>;
+}
+
+export const generateGeminiJson = async <T>(
+  prompt: string,
+  model = GEMINI_EXTRACT_MODEL,
+): Promise<T> => {
+  const modelsToTry = [
+    model,
+    ...GEMINI_FALLBACK_MODELS.filter((m) => m !== model),
+  ];
+
+  let lastErr: Error | null = null;
+  for (const m of modelsToTry) {
+    try {
+      const data = await fetchWithKeyRotation<GenerateContentResponse>(
+        `models/${m}:generateContent`,
+        {
+          contents: [{ role: "user", parts: [{ text: prompt }] }],
+          generationConfig: {
+            temperature: 0.1,
+            responseMimeType: "application/json",
+          },
+        },
+      );
+
+      const raw = data.candidates?.[0]?.content?.parts?.[0]?.text;
+      if (!raw) {
+        throw new Error("Empty response from Gemini");
+      }
+      return JSON.parse(raw) as T;
+    } catch (err) {
+      lastErr = err instanceof Error ? err : new Error(String(err));
+    }
+  }
+  throw lastErr ?? new Error("All Gemini models failed");
+};
+
+interface EmbedContentResponse {
+  embedding?: { values?: number[] };
+}
+
+export const embedGeminiText = async (
+  text: string,
+  taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_QUERY",
+): Promise<number[]> => {
+  const trimmed = text.trim().slice(0, 8000);
+  if (!trimmed) return [];
+
+  const data = await fetchWithKeyRotation<EmbedContentResponse>(
+    `models/${GEMINI_EMBED_MODEL}:embedContent`,
+    {
+      model: `models/${GEMINI_EMBED_MODEL}`,
+      content: { parts: [{ text: trimmed }] },
+      taskType,
+      outputDimensionality: GEMINI_EMBED_DIMS,
+    },
+  );
+
+  return data.embedding?.values ?? [];
+};
+
+export const cosineSimilarity = (a: number[], b: number[]): number => {
+  if (!a.length || a.length !== b.length) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom === 0 ? 0 : dot / denom;
+};

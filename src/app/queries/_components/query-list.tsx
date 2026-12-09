@@ -72,7 +72,7 @@ export const QueryList = ({
 
   return (
     <div
-      className="flex flex-col divide-y divide-border/40 overflow-y-auto flex-1"
+      className="flex flex-col divide-y divide-border/70 overflow-y-auto overflow-x-hidden flex-1 min-w-0"
       style={{ minHeight: 0 }}
     >
       {queries.map((q) => {
@@ -88,20 +88,17 @@ export const QueryList = ({
             type="button"
             variant="ghost"
             onClick={() => onSelectQuery?.(q.id)}
-            className={`w-full p-3 text-left flex flex-col gap-1.5 justify-start transition-all cursor-pointer ${
-              isSelected ? "bg-muted" : "hover:bg-muted"
+            className={`w-full min-w-0 max-w-full overflow-hidden whitespace-normal p-3.5 text-left flex flex-col items-stretch gap-1.5 justify-start rounded-none border-l-[3px] transition-all cursor-pointer ${
+              isSelected
+                ? "bg-primary/5 hover:bg-primary/10 border-l-primary"
+                : "border-l-transparent hover:bg-muted/70"
             }`}
             style={{
               height: "auto",
-              alignItems: "stretch",
-              borderRadius: 0,
-              borderLeft: isSelected
-                ? "3px solid var(--primary)"
-                : "3px solid transparent",
             }}
           >
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xxs font-bold text-primary uppercase tracking-wider bg-primary/5 px-2 py-0.5 rounded-md truncate">
+            <div className="flex items-center justify-between gap-2 min-w-0 w-full">
+              <span className="text-xxs font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded-md truncate">
                 {q.category === "RoleRequest" ? "Role Request" : q.category}
               </span>
               {timeStamp && (
@@ -113,13 +110,13 @@ export const QueryList = ({
                 </span>
               )}
             </div>
-            <span className="text-sm font-semibold truncate leading-snug">
+            <span className="text-sm font-semibold truncate leading-snug block w-full">
               {q.subject}
             </span>
-            <p className="text-xs text-muted-foreground truncate leading-relaxed">
+            <p className="text-xs text-muted-foreground truncate leading-relaxed w-full">
               {snippet}
             </p>
-            <div className="flex items-center justify-between gap-2 mt-1">
+            <div className="flex items-center justify-between gap-2 mt-1 min-w-0 w-full">
               <div>{getStatusBadge(q.status)}</div>
               {qReplies.length > 0 && (
                 <Badge

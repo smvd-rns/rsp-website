@@ -60,8 +60,23 @@ export interface RecordingMaterialMetadata {
   deleted?: boolean;
 }
 
+export interface FaqAttachment {
+  title: string;
+  url: string;
+  type?: "link" | "pdf" | "audio" | "material";
+}
+
 export type FaqCategory = Tables<"faq_categories">;
-export type Faq = Tables<"faqs">;
+export type Faq = Tables<"faqs"> & {
+  tags?: string[] | null;
+  attachments?: FaqAttachment[] | null;
+  source_date?: string | null;
+  source_file?: string | null;
+  source_drive_id?: string | null;
+  slug?: string | null;
+  view_count?: number | null;
+  like_count?: number | null;
+};
 export type FeaturedSection = Tables<"featured_sections">;
 export type FeaturedItem = Tables<"featured_items">;
 

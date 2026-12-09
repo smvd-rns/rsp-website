@@ -1,7 +1,9 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import * as adminServer from "@/lib/admin-server";
 import * as authUtils from "@/lib/auth-utils";
+import * as db from "@/lib/db";
+import * as geminiClient from "@/lib/gemini-client";
 import {
+  bulkPublishFaqs,
   createFaq,
   createFaqCategory,
   deleteFaq,
@@ -13,24 +15,13 @@ import {
 } from "./faq-actions";
 
 describe("faq-actions", () => {
-  let mockAdminClient: any;
-
   beforeEach(() => {
     vi.clearAllMocks();
     vi.spyOn(authUtils, "verifyAdmin").mockResolvedValue({
       id: "admin-1",
-    } as any);
-
-    mockAdminClient = {
-      from: vi.fn().mockReturnThis(),
-      insert: vi.fn().mockResolvedValue({ error: null }),
-      update: vi.fn().mockReturnThis(),
-      delete: vi.fn().mockReturnThis(),
-      eq: vi.fn().mockResolvedValue({ error: null }),
-      rpc: vi.fn().mockResolvedValue({ error: null }),
-    };
-
-    vi.spyOn(adminServer, "createAdminClient").mockReturnValue(mockAdminClient);
+    } as never);
+    vi.spyOn(db, "query").mockResolvedValue({ rows: [], rowCount: 1 } as never);
+    vi.spyOn(geminiClient, "getGeminiKeys").mockReturnValue([]);
   });
 
   afterEach(() => {
@@ -57,11 +48,12 @@ describe("faq-actions", () => {
     expect(resReorder.success).toBe(true);
   });
 
-  it("should create, update, delete, and reorder faqs", async () => {
+  it("should create, update, delete, reorder, and bulk-publish faqs", async () => {
     const resCreate = await createFaq({
       category_id: 1,
       question: "Q1",
       answer: "A1",
+      tags: ["sadhana"],
     });
     expect(resCreate.success).toBe(true);
 
@@ -69,6 +61,7 @@ describe("faq-actions", () => {
       category_id: 1,
       question: "Q1 updated",
       answer: "A1",
+      tags: ["chanting"],
     });
     expect(resUpdate.success).toBe(true);
 
@@ -77,5 +70,8 @@ describe("faq-actions", () => {
 
     const resReorder = await reorderFaqs([{ id: 10, order_ind: 2 }]);
     expect(resReorder.success).toBe(true);
+
+    const resBulk = await bulkPublishFaqs([10, 11], true);
+    expect(resBulk.success).toBe(true);
   });
 });

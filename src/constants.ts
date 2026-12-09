@@ -222,7 +222,14 @@ export const SYNC_COLUMNS = {
     answer,
     question,
     is_published,
-    order_ind
+    order_ind,
+    tags,
+    attachments,
+    source_date,
+    source_file,
+    slug,
+    view_count,
+    like_count
   `,
 
   [STORE.ANNOUNCEMENTS]: `

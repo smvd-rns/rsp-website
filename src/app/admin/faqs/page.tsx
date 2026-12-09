@@ -1,12 +1,24 @@
 "use client";
 
+import { useQuery } from "@tanstack/react-query";
 import { HelpCircle } from "lucide-react";
 import { FaqsClient } from "@/components/admin/faqs/faqs-client";
 import Loading from "@/components/loading";
-import { useFaqs } from "@/hooks/use-faqs";
+import { STORE } from "@/constants";
+import type { Faq, FaqCategory } from "@/types";
 
 export default function FaqsPage() {
-  const { data, isLoading } = useFaqs();
+  const { data, isLoading, refetch } = useQuery({
+    queryKey: [STORE.FAQS, "admin"],
+    queryFn: async () => {
+      const res = await fetch("/api/admin/faqs");
+      if (!res.ok) throw new Error("Failed to load FAQs");
+      return (await res.json()) as {
+        categories: FaqCategory[];
+        faqs: Faq[];
+      };
+    },
+  });
 
   if (isLoading) {
     return <Loading />;
@@ -25,13 +37,18 @@ export default function FaqsPage() {
               FAQ Knowledgebase Engine
             </h1>
             <p className="text-xs text-muted-foreground">
-              Manage categorized frequently asked spiritual questions, answers, and guide materials.
+              Manage categorized frequently asked spiritual questions, answers,
+              and guide materials.
             </p>
           </div>
         </div>
       </div>
 
-      <FaqsClient categories={data?.categories || []} faqs={data?.faqs || []} />
+      <FaqsClient
+        categories={data?.categories || []}
+        faqs={data?.faqs || []}
+        onRefresh={() => refetch()}
+      />
     </div>
   );
 }

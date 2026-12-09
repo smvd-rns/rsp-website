@@ -4,14 +4,20 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowDown,
   ArrowUp,
+  CheckCircle2,
   Edit2,
   Eye,
   EyeOff,
+  FileUp,
+  Heart,
+  Link2,
   Plus,
+  Search,
   Trash,
 } from "lucide-react";
 import { useState, useTransition } from "react";
 import {
+  bulkPublishFaqs,
   deleteFaq,
   deleteFaqCategory,
   reorderFaqCategories,
@@ -27,58 +33,50 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
 import { STORE } from "@/constants";
 import { getDB } from "@/lib/idb";
 import { swapAndReorder } from "@/lib/reorder-utils";
 import { toast } from "@/lib/toast";
 import { triggerSync } from "@/lib/utils";
+import type { Faq, FaqCategory } from "@/types";
 import { FaqCategoryDialog } from "./faq-category-dialog";
 import { FaqDialog } from "./faq-dialog";
-
-interface FAQ {
-  id: number;
-  category_id: number;
-  question: string;
-  answer: string;
-  order_ind: number | null;
-  is_published: boolean | null;
-  created_at: string | null;
-  updated_at: string | null;
-}
-
-interface FAQCategory {
-  id: number;
-  name: string;
-  slug: string;
-  order_ind: number | null;
-  created_at: string | null;
-  updated_at: string | null;
-  faqs?: FAQ[];
-}
+import { FaqImportDialog } from "./faq-import-dialog";
 
 interface FaqsClientProps {
-  categories: FAQCategory[];
-  faqs: FAQ[];
+  categories: FaqCategory[];
+  faqs: Faq[];
+  onRefresh?: () => void;
 }
 
 export const FaqsClient = ({
   categories: initialCategories,
   faqs: initialFaqs,
+  onRefresh,
 }: FaqsClientProps) => {
   const queryClient = useQueryClient();
-  const [activeCategoryId, setActiveCategoryId] = useState<number | null>(
+  const [selectedCategoryId, setActiveCategoryId] = useState<number | null>(
     initialCategories.length > 0 ? initialCategories[0].id : null,
   );
+  const activeCategoryId =
+    selectedCategoryId ??
+    (initialCategories.length > 0 ? initialCategories[0].id : null);
 
   // Dialog States
   const [isCatDialogOpen, setIsCatDialogOpen] = useState(false);
-  const [editingCategory, setEditingCategory] = useState<FAQCategory | null>(
+  const [editingCategory, setEditingCategory] = useState<FaqCategory | null>(
     null,
   );
 
   const [isFaqDialogOpen, setIsFaqDialogOpen] = useState(false);
-  const [editingFaq, setEditingFaq] = useState<FAQ | null>(null);
+  const [editingFaq, setEditingFaq] = useState<Faq | null>(null);
+  const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+  const [statusFilter, setStatusFilter] = useState<
+    "all" | "published" | "draft"
+  >("all");
+  const [searchFilter, setSearchFilter] = useState("");
 
   const [isPending, startTransition] = useTransition();
 
@@ -86,11 +84,27 @@ export const FaqsClient = ({
   const activeCategory = initialCategories.find(
     (c) => c.id === activeCategoryId,
   );
-  const activeFaqs = initialFaqs
+  const categoryFaqs = initialFaqs
     .filter((f) => f.category_id === activeCategoryId)
     .sort((a, b) => (a.order_ind || 0) - (b.order_ind || 0));
 
-  const handleEditCategory = (cat: FAQCategory) => {
+  const draftIdsInCategory = categoryFaqs
+    .filter((f) => !f.is_published)
+    .map((f) => f.id);
+
+  const activeFaqs = categoryFaqs.filter((f) => {
+    if (statusFilter === "published" && !f.is_published) return false;
+    if (statusFilter === "draft" && f.is_published) return false;
+    const q = searchFilter.trim().toLowerCase();
+    if (!q) return true;
+    return (
+      f.question.toLowerCase().includes(q) ||
+      f.answer.toLowerCase().includes(q) ||
+      (f.tags ?? []).some((t) => t.toLowerCase().includes(q))
+    );
+  });
+
+  const handleEditCategory = (cat: FaqCategory) => {
     setEditingCategory(cat);
     setIsCatDialogOpen(true);
   };
@@ -133,7 +147,7 @@ export const FaqsClient = ({
     setIsFaqDialogOpen(true);
   };
 
-  const handleEditFaq = (faq: FAQ) => {
+  const handleEditFaq = (faq: Faq) => {
     setEditingFaq(faq);
     setIsFaqDialogOpen(true);
   };
@@ -158,20 +172,42 @@ export const FaqsClient = ({
     });
   };
 
-  const handleTogglePublish = (faq: FAQ) => {
+  const handleTogglePublish = (faq: Faq) => {
     startTransition(async () => {
       const res = await updateFaq(faq.id, {
         category_id: faq.category_id,
         question: faq.question,
         answer: faq.answer,
         is_published: !faq.is_published,
+        tags: faq.tags ?? [],
+        attachments: faq.attachments ?? [],
+        source_date: faq.source_date ?? null,
+        source_file: faq.source_file ?? null,
       });
       if (res.success) {
         toast.success(
           faq.is_published ? "FAQ draft saved" : "FAQ published successfully",
         );
+        triggerSync([STORE.FAQS]);
+        queryClient.invalidateQueries({ queryKey: [STORE.FAQS] });
       } else {
         toast.error(res.error || "Failed to update FAQ publish status");
+      }
+    });
+  };
+
+  const handlePublishAllDrafts = () => {
+    if (draftIdsInCategory.length === 0) return;
+    startTransition(async () => {
+      const res = await bulkPublishFaqs(draftIdsInCategory, true);
+      if (res.success) {
+        toast.success(
+          `Published ${draftIdsInCategory.length} draft FAQ${draftIdsInCategory.length === 1 ? "" : "s"}`,
+        );
+        triggerSync([STORE.FAQS]);
+        queryClient.invalidateQueries({ queryKey: [STORE.FAQS] });
+      } else {
+        toast.error(res.error || "Failed to publish drafts");
       }
     });
   };
@@ -310,6 +346,14 @@ export const FaqsClient = ({
                   <Trash className="h-4 w-4 mr-2" />
                   Delete
                 </Button>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setIsImportDialogOpen(true)}
+                >
+                  <FileUp className="h-4 w-4 mr-2" />
+                  Import Doc / PDF
+                </Button>
                 <Button size="sm" onClick={handleAddFaq}>
                   <Plus className="h-4 w-4 mr-2" />
                   Add FAQ
@@ -318,9 +362,48 @@ export const FaqsClient = ({
             </CardHeader>
             <Separator />
             <CardContent className="pt-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="relative flex-1 max-w-sm">
+                  <Search className="w-4 h-4 text-muted-foreground absolute left-3 top-1/2 -translate-y-1/2" />
+                  <Input
+                    value={searchFilter}
+                    onChange={(e) => setSearchFilter(e.target.value)}
+                    placeholder="Filter questions, answers, or tags..."
+                    className="pl-9 h-9"
+                  />
+                </div>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  {(["all", "published", "draft"] as const).map((status) => (
+                    <Button
+                      key={status}
+                      type="button"
+                      size="sm"
+                      variant={statusFilter === status ? "default" : "outline"}
+                      className="h-8 capitalize"
+                      onClick={() => setStatusFilter(status)}
+                    >
+                      {status}
+                    </Button>
+                  ))}
+                  {draftIdsInCategory.length > 0 && (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="secondary"
+                      className="h-8 gap-1.5"
+                      onClick={handlePublishAllDrafts}
+                      disabled={isPending}
+                    >
+                      <CheckCircle2 className="w-3.5 h-3.5" />
+                      Publish Drafts ({draftIdsInCategory.length})
+                    </Button>
+                  )}
+                </div>
+              </div>
+
               {activeFaqs.length === 0 ? (
                 <div className="text-center py-12 text-sm text-muted-foreground border-2 border-dashed border-border rounded-lg">
-                  No FAQ questions created in this category yet.
+                  No FAQ questions match the current filter.
                 </div>
               ) : (
                 activeFaqs.map((faq, idx) => (
@@ -342,9 +425,35 @@ export const FaqsClient = ({
                           </Badge>
                         )}
                       </div>
-                      <p className="text-sm text-muted-foreground whitespace-pre-wrap">
+                      <p className="text-sm text-muted-foreground whitespace-pre-wrap line-clamp-4">
                         {faq.answer}
                       </p>
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-muted-foreground">
+                        {(faq.tags ?? []).map((t) => (
+                          <Badge
+                            key={t}
+                            variant="outline"
+                            className="text-[11px]"
+                          >
+                            #{t}
+                          </Badge>
+                        ))}
+                        {(faq.attachments?.length ?? 0) > 0 && (
+                          <span className="inline-flex items-center gap-1">
+                            <Link2 className="w-3 h-3" />
+                            {faq.attachments?.length} material
+                            {faq.attachments?.length === 1 ? "" : "s"}
+                          </span>
+                        )}
+                        <span className="inline-flex items-center gap-1">
+                          <Eye className="w-3 h-3" />
+                          {faq.view_count ?? 0}
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <Heart className="w-3 h-3" />
+                          {faq.like_count ?? 0}
+                        </span>
+                      </div>
                     </div>
 
                     <div className="flex items-center gap-1 shrink-0">
@@ -415,11 +524,16 @@ export const FaqsClient = ({
       </div>
 
       {/* Dialogs */}
+      <FaqImportDialog
+        open={isImportDialogOpen}
+        onOpenChange={setIsImportDialogOpen}
+        onSuccess={() => onRefresh?.()}
+      />
       <FaqCategoryDialog
         open={isCatDialogOpen}
         onOpenChange={setIsCatDialogOpen}
         category={editingCategory}
-        onSuccess={() => {}}
+        onSuccess={() => onRefresh?.()}
       />
       {activeCategoryId && (
         <FaqDialog
@@ -431,7 +545,7 @@ export const FaqsClient = ({
             id: c.id,
             name: c.name,
           }))}
-          onSuccess={() => {}}
+          onSuccess={() => onRefresh?.()}
         />
       )}
     </div>

@@ -4,6 +4,7 @@ import {
   GraduationCap,
   Heart,
   HeartHandshake,
+  HelpCircle,
   Info,
   type LucideIcon,
   Mail,
@@ -21,6 +22,11 @@ const navLinks: {
       href: "/books",
       Icon: BookOpen,
       title: "Books",
+    },
+    {
+      href: "/faq",
+      Icon: HelpCircle,
+      title: "FAQ",
     },
     {
       href: "/about",

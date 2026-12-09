@@ -1,7 +1,8 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { LogIn, MessageSquare, Plus } from "lucide-react";
+import { ArrowLeft, LogIn, MessageSquare, Plus } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import { AuthModal } from "@/components/auth-modal";
@@ -297,97 +298,128 @@ const UserQueriesPage = () => {
   };
 
   return (
-    <div
-      className="w-full h-full flex flex-col md:flex-row overflow-hidden"
-      style={{ height: "calc(100dvh - 3.8rem)" }}
-    >
-      {/* Left Sidebar: New Query Action, Filters & Tickets List */}
-      <div
-        className={`w-full shrink-0 flex flex-col h-full overflow-hidden ${
-          selectedQueryId && isMobile ? "hidden" : "flex"
-        }`}
-        style={{
-          width: isMobile ? "100%" : "340px",
-          borderRight: "1px solid var(--border)",
-        }}
-      >
-        {/* Top Sidebar Bar with + New Query and Filters */}
-        <div className="p-3 border-b border-border/40 bg-muted/20 flex flex-col gap-2.5 shrink-0">
+    <div className="w-full min-w-0 max-w-7xl mx-auto h-full px-2.5 sm:px-6 lg:px-8 py-2.5 sm:py-5 pb-20 md:pb-6 flex flex-col gap-3 sm:gap-4">
+      {/* Desktop / Tablet Top Bar */}
+      <div className="hidden sm:flex items-center justify-between gap-4 rounded-2xl bg-gradient-to-br from-primary/10 via-primary/5 to-card border border-border ring-1 ring-primary/15 px-5 py-3.5 shadow-sm shrink-0">
+        <div className="flex items-center gap-3">
+          <div className="w-10 h-10 rounded-xl bg-primary/15 text-primary flex items-center justify-center shrink-0">
+            <MessageSquare className="w-5 h-5" />
+          </div>
+          <div>
+            <h1 className="text-lg font-bold tracking-tight text-foreground font-heading">
+              Ask &amp; Track Questions
+            </h1>
+            <p className="text-xs text-muted-foreground">
+              Submit a new spiritual or support question and follow replies
+              here.
+            </p>
+          </div>
+        </div>
+        <div className="flex items-center gap-2">
+          <Button asChild variant="outline" size="sm" className="gap-1.5">
+            <Link href="/faq">
+              <ArrowLeft className="w-3.5 h-3.5" />
+              <span>Browse FAQ</span>
+            </Link>
+          </Button>
           <Button
             type="button"
-            onClick={() => setIsNewQueryOpen(true)}
-            className="w-full gap-2 cursor-pointer text-xs font-semibold py-2"
             size="sm"
+            onClick={() => setIsNewQueryOpen(true)}
+            className="gap-1.5 cursor-pointer"
           >
             <Plus className="w-4 h-4" />
             <span>New Query</span>
           </Button>
+        </div>
+      </div>
 
-          <QueryFilters
-            searchTerm={searchTerm}
-            onSearchChange={setSearchTerm}
-            categoryFilter={categoryFilter}
-            onCategoryChange={setCategoryFilter}
-            statusFilter={statusFilter}
-            onStatusChange={setStatusFilter}
-            totalMatches={filteredQueries.length}
+      {/* Framed Split View */}
+      <div className="w-full min-w-0 flex-1 min-h-0 flex flex-col md:flex-row overflow-hidden rounded-2xl border border-border bg-card shadow-md ring-1 ring-border/40">
+        {/* Left Sidebar: New Query Action, Filters & Tickets List */}
+        <div
+          className={`w-full md:w-[340px] min-w-0 shrink-0 flex flex-col h-full overflow-hidden md:border-r border-border bg-muted/25 ${
+            selectedQueryId && isMobile ? "hidden" : "flex"
+          }`}
+        >
+          {/* Top Sidebar Bar with + New Query (mobile) and Filters */}
+          <div className="p-3 border-b border-border bg-card/70 flex flex-col gap-2.5 shrink-0 min-w-0">
+            <Button
+              type="button"
+              onClick={() => setIsNewQueryOpen(true)}
+              className="sm:hidden w-full gap-2 cursor-pointer text-xs font-semibold py-2"
+              size="sm"
+            >
+              <Plus className="w-4 h-4" />
+              <span>New Query</span>
+            </Button>
+
+            <QueryFilters
+              searchTerm={searchTerm}
+              onSearchChange={setSearchTerm}
+              categoryFilter={categoryFilter}
+              onCategoryChange={setCategoryFilter}
+              statusFilter={statusFilter}
+              onStatusChange={setStatusFilter}
+              totalMatches={filteredQueries.length}
+            />
+          </div>
+
+          {/* Scrollable Ticket List */}
+          <QueryList
+            queries={filteredQueries}
+            replies={replies}
+            selectedQueryId={activeQueryId}
+            onSelectQuery={(id) => setSelectedQueryId(id)}
+            getStatusBadge={getStatusBadge}
+            onResetFilters={handleResetFilters}
+            onSubmitQueryClick={() => setIsNewQueryOpen(true)}
           />
         </div>
 
-        {/* Scrollable Ticket List */}
-        <QueryList
-          queries={filteredQueries}
-          replies={replies}
-          selectedQueryId={activeQueryId}
-          onSelectQuery={(id) => setSelectedQueryId(id)}
-          getStatusBadge={getStatusBadge}
-          onResetFilters={handleResetFilters}
-          onSubmitQueryClick={() => setIsNewQueryOpen(true)}
-        />
-      </div>
-
-      {/* Right Reading Pane: Conversation & Composer */}
-      <div
-        className={`flex-1 flex flex-col h-full overflow-hidden ${
-          !selectedQueryId && isMobile ? "hidden" : "flex"
-        }`}
-        style={{ minHeight: 0 }}
-      >
-        {selectedQuery ? (
-          <QueryItem
-            q={selectedQuery}
-            replies={replies[selectedQuery.id] || []}
-            currentUserId={session.user.id}
-            replyText={replyTexts[selectedQuery.id] || ""}
-            onReplyTextChange={(val) =>
-              handleReplyTextChange(selectedQuery.id, val)
-            }
-            replyAttachments={replyAttachments[selectedQuery.id] || []}
-            onReplyAttachmentsChange={(atts) =>
-              handleReplyAttachmentsChange(selectedQuery.id, atts)
-            }
-            onSendReply={() => handleSendReply(selectedQuery.id)}
-            sending={sendingReply === selectedQuery.id}
-            getStatusBadge={getStatusBadge}
-            submitError={submitErrors[selectedQuery.id]}
-            onBack={() => setSelectedQueryId(null)}
-            onStatusChange={(newStatus) =>
-              handleStatusChange(selectedQuery.id, newStatus)
-            }
-            statusUpdating={updatingStatus === selectedQuery.id}
-          />
-        ) : (
-          <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-              <MessageSquare className="w-8 h-8" />
+        {/* Right Reading Pane: Conversation & Composer */}
+        <div
+          className={`flex-1 min-w-0 flex flex-col h-full overflow-hidden bg-card ${
+            !selectedQueryId && isMobile ? "hidden" : "flex"
+          }`}
+          style={{ minHeight: 0 }}
+        >
+          {selectedQuery ? (
+            <QueryItem
+              q={selectedQuery}
+              replies={replies[selectedQuery.id] || []}
+              currentUserId={session.user.id}
+              replyText={replyTexts[selectedQuery.id] || ""}
+              onReplyTextChange={(val) =>
+                handleReplyTextChange(selectedQuery.id, val)
+              }
+              replyAttachments={replyAttachments[selectedQuery.id] || []}
+              onReplyAttachmentsChange={(atts) =>
+                handleReplyAttachmentsChange(selectedQuery.id, atts)
+              }
+              onSendReply={() => handleSendReply(selectedQuery.id)}
+              sending={sendingReply === selectedQuery.id}
+              getStatusBadge={getStatusBadge}
+              submitError={submitErrors[selectedQuery.id]}
+              onBack={() => setSelectedQueryId(null)}
+              onStatusChange={(newStatus) =>
+                handleStatusChange(selectedQuery.id, newStatus)
+              }
+              statusUpdating={updatingStatus === selectedQuery.id}
+            />
+          ) : (
+            <div className="flex-1 flex flex-col items-center justify-center p-8 text-center gap-3">
+              <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                <MessageSquare className="w-8 h-8" />
+              </div>
+              <h3 className="font-bold text-lg">No Query Selected</h3>
+              <p className="text-xs text-muted-foreground max-w-xs">
+                Select a ticket from the sidebar to view the conversation and
+                reply.
+              </p>
             </div>
-            <h3 className="font-bold text-lg">No Query Selected</h3>
-            <p className="text-xs text-muted-foreground max-w-xs">
-              Select a ticket from the sidebar to view the conversation and
-              reply.
-            </p>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
       {session?.user && (
