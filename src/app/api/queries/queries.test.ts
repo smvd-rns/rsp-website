@@ -1,9 +1,35 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
-describe.concurrent("api/queries route suite", () => {
-  it.concurrent("POST handler checks required fields", async () => {
+const { mockGetSessionFromRequest } = vi.hoisted(() => ({
+  mockGetSessionFromRequest: vi.fn(),
+}));
+
+vi.mock("@/lib/auth-server", () => ({
+  getSessionFromRequest: mockGetSessionFromRequest,
+}));
+
+describe("api/queries route suite", () => {
+  it("POST handler rejects unauthenticated guest requests with 401", async () => {
+    mockGetSessionFromRequest.mockResolvedValueOnce(null);
     const { POST } = await import("./route");
     expect(typeof POST).toBe("function");
+
+    const req = new Request("https://localhost/api/queries", {
+      method: "POST",
+      body: JSON.stringify({
+        category: "general",
+        subject: "Test",
+        message: "Test message",
+      }),
+    });
+
+    const res = await POST(req as any);
+    expect(res.status).toBe(401);
+  });
+
+  it("POST handler checks required fields when authenticated", async () => {
+    mockGetSessionFromRequest.mockResolvedValueOnce({ userId: "user-1" });
+    const { POST } = await import("./route");
 
     const req = new Request("https://localhost/api/queries", {
       method: "POST",
@@ -14,7 +40,7 @@ describe.concurrent("api/queries route suite", () => {
     expect(res.status).toBe(400);
   });
 
-  it.concurrent("PATCH handler validates query_id and status", async () => {
+  it("PATCH handler validates query_id and status", async () => {
     const { PATCH } = await import("./route");
     expect(typeof PATCH).toBe("function");
 

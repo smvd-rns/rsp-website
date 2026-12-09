@@ -9,6 +9,7 @@ import {
   Globe,
   HelpCircle,
   Home,
+  Images,
   Link as LinkIcon,
   MessageSquare,
   Plus,
@@ -176,6 +177,22 @@ const adminSections: AdminSectionConfig[] = [
     },
   },
   {
+    title: "Photo Gallery",
+    subtitle: "Event Albums & Photos",
+    description:
+      "Create photo albums and upload event photos directly to Google Drive.",
+    url: "/admin/photo-gallery",
+    icon: Images,
+    theme: {
+      iconBg: "bg-amber-500/15 text-amber-700",
+      iconColor: "text-amber-700",
+      border: "border-amber-200/90 hover:border-amber-400",
+      cardBg: "bg-amber-50/35 hover:bg-amber-50/70",
+      accent: "text-amber-700",
+      badgeStyle: "bg-amber-100 text-amber-800 border-amber-300",
+    },
+  },
+  {
     title: "Link Redirects",
     subtitle: "Shortlinks & Navigation",
     description:
@@ -314,7 +331,7 @@ export default function AdminDashboard() {
             <span>Management Workspaces</span>
           </h2>
           <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-orange-100 text-orange-800 border border-orange-200">
-            12 Active Workspaces
+            {adminSections.length} Active Workspaces
           </span>
         </div>
 

@@ -55,10 +55,13 @@ describe("query-actions", () => {
     expect(revalidateModule.revalidateQueries).toHaveBeenCalled();
   });
 
-  it("should create query reply, auto-transition open query to in_progress, and trigger revalidation", async () => {
+  it("should create query reply, auto-close query, and trigger revalidation", async () => {
     const res = await createQueryReply("q1", "Here is an answer");
     expect(res.success).toBe(true);
     expect(mockAdminClient.from).toHaveBeenCalledWith("query_replies");
+    expect(mockAdminClient.update).toHaveBeenCalledWith(
+      expect.objectContaining({ status: "closed" }),
+    );
     expect(revalidateModule.revalidateQueries).toHaveBeenCalled();
   });
 

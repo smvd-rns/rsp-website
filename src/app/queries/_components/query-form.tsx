@@ -1,9 +1,10 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { AlertCircle, Info, Loader2, Send } from "lucide-react";
+import { AlertCircle, Info, Loader2, Lock, LogIn, Send } from "lucide-react";
 import { useEffect, useId, useRef, useState } from "react";
 import { toast } from "sonner";
+import { AuthModal } from "@/components/auth-modal";
 import { useSession } from "@/components/providers";
 import { SearchableSelect } from "@/components/search/searchable-select";
 import { Button } from "@/components/ui/button";
@@ -62,6 +63,7 @@ export const QueryForm = ({
 
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [authOpen, setAuthOpen] = useState(false);
 
   const isConsultation = category === "consultation";
 
@@ -170,6 +172,42 @@ export const QueryForm = ({
     label: type,
     value: type,
   }));
+
+  if (!session?.user) {
+    return (
+      <div className="flex flex-col items-center text-center gap-4 py-8 px-4 rounded-xl border border-dashed border-border bg-muted/30">
+        <div className="w-12 h-12 rounded-full bg-primary/10 text-primary flex items-center justify-center">
+          <Lock className="w-6 h-6" />
+        </div>
+        <div className="space-y-1.5 max-w-md">
+          <h3 className="text-base font-bold text-foreground">
+            Sign in required to submit a query
+          </h3>
+          <p className="text-xs text-muted-foreground leading-relaxed">
+            To protect against spam and ensure you receive replies directly by
+            email and in your portal dashboard, please sign in with your account
+            before submitting a support query.
+          </p>
+        </div>
+        <div className="flex items-center gap-2">
+          {isDialog && onCancel && (
+            <Button type="button" variant="outline" onClick={onCancel}>
+              Cancel
+            </Button>
+          )}
+          <Button
+            type="button"
+            onClick={() => setAuthOpen(true)}
+            className="gap-2 cursor-pointer"
+          >
+            <LogIn className="w-4 h-4" />
+            <span>Sign In to Continue</span>
+          </Button>
+        </div>
+        <AuthModal isOpen={authOpen} onClose={() => setAuthOpen(false)} />
+      </div>
+    );
+  }
 
   return (
     <form onSubmit={handleSubmit} className="flex flex-col gap-4">

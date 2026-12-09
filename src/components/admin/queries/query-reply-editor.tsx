@@ -22,6 +22,7 @@ export type { MentionEntity };
 export interface QueryReplyEditorRef {
   openMentionDialog: () => void;
   openLinkDialog: () => void;
+  insertTemplate: (markdown: string) => void;
 }
 
 interface QueryReplyEditorProps {
@@ -58,6 +59,17 @@ export const QueryReplyEditor = forwardRef<
       },
       openLinkDialog: () => {
         setLinkDialogOpen(true);
+      },
+      insertTemplate: (markdown: string) => {
+        if (!editor) return;
+        const currentText = editor.getText().trim();
+        if (!currentText) {
+          editor.commands.setContent(markdown);
+        } else {
+          editor.chain().focus().insertContent(`\n\n${markdown}`).run();
+        }
+        editor.commands.focus("end");
+        setIsEmpty(false);
       },
     }));
 

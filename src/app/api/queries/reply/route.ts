@@ -20,7 +20,9 @@ export const POST = withApiLogging(
       const session = await getSessionFromRequest(req);
       const body = (await req.json()) as QueryReplyBody;
 
-      const effectiveUserId = session?.userId ? String(session.userId) : (body.user_id ?? null);
+      const effectiveUserId = session?.userId
+        ? String(session.userId)
+        : (body.user_id ?? null);
 
       if (!body.query_id || (!body.message && !body.attachments?.length)) {
         return NextResponse.json(
@@ -64,10 +66,13 @@ export const POST = withApiLogging(
         );
       }
 
-      // Also update parent query's updated_at timestamp
+      // Reopen parent query so user follow-up replies appear in Active tickets for admins
       await supabase
         .from("user_queries")
-        .update({ updated_at: new Date().toISOString() })
+        .update({
+          status: "open",
+          updated_at: new Date().toISOString(),
+        })
         .eq("id", body.query_id);
 
       return NextResponse.json({ success: true, data });

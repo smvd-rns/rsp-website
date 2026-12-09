@@ -131,11 +131,17 @@ const UserQueriesPage = () => {
         throw new Error(json.error || "Failed to send reply");
       }
 
-      // 1. Write the new reply to IndexedDB immediately
+      // 1. Write the new reply to IndexedDB immediately and reopen query locally
       const db = await getDB();
       if (db && json.data) {
         const { users: _, ...replyRow } = json.data;
         await db.put(STORE.QUERY_REPLIES, replyRow);
+        const existingQuery = await db.get(STORE.USER_QUERIES, queryId);
+        if (existingQuery) {
+          existingQuery.status = "open";
+          existingQuery.updated_at = new Date().toISOString();
+          await db.put(STORE.USER_QUERIES, existingQuery);
+        }
       }
 
       // 2. Invalidate the query to trigger a reload from IndexedDB

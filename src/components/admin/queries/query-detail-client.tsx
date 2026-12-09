@@ -65,6 +65,7 @@ import {
   QueryReplyEditor,
   type QueryReplyEditorRef,
 } from "./query-reply-editor";
+import { QuickAnswersPicker } from "./quick-answers-picker";
 
 interface QueryDetailClientProps {
   query: UserQueryWithUser;
@@ -141,7 +142,15 @@ export const QueryDetailClient = ({
         query.status,
       );
       if (res.success) {
-        toast.success("Reply posted successfully");
+        if (res.emailSent) {
+          toast.success("Reply posted and email notification sent to user");
+        } else if (res.emailError) {
+          toast.warning(
+            `Reply posted, but email failed to send: ${res.emailError}`,
+          );
+        } else {
+          toast.success("Reply posted successfully");
+        }
         setAttachments([]);
         queryClient.invalidateQueries({
           queryKey: [STORE.USER_QUERIES],
@@ -453,9 +462,17 @@ export const QueryDetailClient = ({
         </Card>
       ) : (
         <div className="space-y-3 pt-2">
-          <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider pl-1">
-            Compose Reply
-          </h4>
+          <div className="flex items-center justify-between gap-2 pl-1">
+            <h4 className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+              Compose Reply
+            </h4>
+            <QuickAnswersPicker
+              disabled={isPending}
+              onSelect={(template) =>
+                replyEditorRef.current?.insertTemplate(template.content)
+              }
+            />
+          </div>
           <QueryReplyEditor
             ref={replyEditorRef}
             onSend={handleSendReply}

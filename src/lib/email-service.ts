@@ -1,6 +1,8 @@
 import { setDefaultResultOrder } from "dns";
 import nodemailer from "nodemailer";
 import pool from "@/lib/db";
+import { categoryPath } from "@/lib/utils";
+import type { QueryAttachment } from "@/types";
 
 // Force Node to prefer IPv4 DNS resolution (avoids broken IPv6 routing on hosting droplets)
 setDefaultResultOrder("ipv4first");
@@ -51,7 +53,10 @@ async function deliverEmail(options: {
   to: string | string[];
   subject: string;
   html: string;
+  from?: string;
+  replyTo?: string;
 }) {
+  const fromAddress = options.from || FROM_EMAIL;
   const serviceUrl = stripQuotes(process.env.VERCEL_EMAIL_SERVICE_URL);
   if (serviceUrl) {
     const apiKey = stripQuotes(process.env.EMAIL_API_KEY);
@@ -65,7 +70,8 @@ async function deliverEmail(options: {
         to: options.to,
         subject: options.subject,
         html: options.html,
-        from: FROM_EMAIL,
+        from: fromAddress,
+        ...(options.replyTo ? { replyTo: options.replyTo } : {}),
       }),
     });
 
@@ -87,6 +93,7 @@ async function deliverEmail(options: {
       to: recipients,
       subject: options.subject,
       html: options.html,
+      ...(options.replyTo ? { replyTo: options.replyTo } : {}),
     });
     if (result.error) {
       throw new Error(result.error.message || "Resend email delivery failed");
@@ -97,10 +104,11 @@ async function deliverEmail(options: {
   try {
     const transporter = getTransporter();
     return await transporter.sendMail({
-      from: FROM_EMAIL,
+      from: fromAddress,
       to: options.to,
       subject: options.subject,
       html: options.html,
+      ...(options.replyTo ? { replyTo: options.replyTo } : {}),
     });
   } catch (err: unknown) {
     const msg = err instanceof Error ? err.message : String(err);
@@ -111,10 +119,11 @@ async function deliverEmail(options: {
     ) {
       const fallbackTransporter = getTransporter({ port: 465, secure: true });
       return fallbackTransporter.sendMail({
-        from: FROM_EMAIL,
+        from: fromAddress,
         to: options.to,
         subject: options.subject,
         html: options.html,
+        ...(options.replyTo ? { replyTo: options.replyTo } : {}),
       });
     }
     throw err;
@@ -626,4 +635,321 @@ export async function sendSystemEmail(options: {
   html: string;
 }) {
   return deliverEmail(options);
+}
+
+const resolveAbsoluteUrl = (rawUrl: string): string => {
+  const trimmed = rawUrl.trim();
+  if (/^https?:\/\//i.test(trimmed)) return trimmed;
+  const base = SITE_URL.replace(/\/$/, "");
+  return `${base}${trimmed.startsWith("/") ? "" : "/"}${trimmed}`;
+};
+
+const formatInlineMarkdownToHtml = (line: string): string => {
+  const escaped = escapeHtml(line);
+  return escaped
+    .replace(/\[([^\]]+)\]\(([^)]+)\)/g, (_match, label: string, url: string) => {
+      const safeHref = escapeHtml(resolveAbsoluteUrl(url));
+      return `<a href="${safeHref}" style="color: #c2410c; font-weight: 600; text-decoration: underline;">${label}</a>`;
+    })
+    .replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>")
+    .replace(/\*([^*]+)\*/g, "<em>$1</em>")
+    .replace(
+      /`([^`]+)`/g,
+      '<code style="background-color: #f5f5f4; padding: 2px 5px; border-radius: 4px; font-size: 13px; color: #292524;">$1</code>',
+    );
+};
+
+const markdownToEmailHtml = (markdown: string): string => {
+  if (!markdown.trim()) return "";
+  const lines = markdown.replace(/\r\n/g, "\n").split("\n");
+  const blocks: string[] = [];
+  let listItems: string[] = [];
+
+  const flushList = () => {
+    if (listItems.length > 0) {
+      blocks.push(
+        `<ul style="margin: 8px 0 12px 0; padding-left: 20px; color: #292524;">${listItems.join("")}</ul>`,
+      );
+      listItems = [];
+    }
+  };
+
+  for (const rawLine of lines) {
+    const trimmed = rawLine.trim();
+    if (!trimmed) {
+      flushList();
+      continue;
+    }
+
+    if (/^[-*]\s+/.test(trimmed)) {
+      const content = trimmed.replace(/^[-*]\s+/, "");
+      listItems.push(
+        `<li style="margin: 4px 0; line-height: 1.6;">${formatInlineMarkdownToHtml(content)}</li>`,
+      );
+      continue;
+    }
+
+    if (/^\d+\.\s+/.test(trimmed)) {
+      const content = trimmed.replace(/^\d+\.\s+/, "");
+      listItems.push(
+        `<li style="margin: 4px 0; line-height: 1.6;">${formatInlineMarkdownToHtml(content)}</li>`,
+      );
+      continue;
+    }
+
+    flushList();
+
+    if (/^###\s+/.test(trimmed)) {
+      const content = trimmed.replace(/^###\s+/, "");
+      blocks.push(
+        `<h4 style="margin: 14px 0 6px 0; font-size: 15px; font-weight: 700; color: #1c1917;">${formatInlineMarkdownToHtml(content)}</h4>`,
+      );
+    } else if (/^##\s+/.test(trimmed)) {
+      const content = trimmed.replace(/^##\s+/, "");
+      blocks.push(
+        `<h3 style="margin: 16px 0 8px 0; font-size: 16px; font-weight: 700; color: #1c1917;">${formatInlineMarkdownToHtml(content)}</h3>`,
+      );
+    } else {
+      blocks.push(
+        `<p style="margin: 0 0 10px 0; font-size: 15px; line-height: 1.65; color: #292524;">${formatInlineMarkdownToHtml(trimmed)}</p>`,
+      );
+    }
+  }
+
+  flushList();
+  return blocks.join("");
+};
+
+const resolveQueryAttachmentDisplay = (
+  att: QueryAttachment,
+  portalBase: string,
+): { typeLabel: string; displayName: string; href: string } => {
+  switch (att.type) {
+    case "image":
+      return {
+        typeLabel: "Attached Image",
+        displayName: att.name,
+        href: resolveAbsoluteUrl(att.uri),
+      };
+    case "pdf":
+      return {
+        typeLabel: "Attached PDF",
+        displayName: att.name,
+        href: resolveAbsoluteUrl(att.uri),
+      };
+    case "link":
+      return {
+        typeLabel: "Shared Link",
+        displayName: att.title || att.uri,
+        href: resolveAbsoluteUrl(att.uri),
+      };
+    case "recording":
+      return {
+        typeLabel: "Lecture",
+        displayName: att.name,
+        href: att.category_path
+          ? resolveAbsoluteUrl(`${categoryPath(att.category_path)}?q=${att.id}`)
+          : portalBase,
+      };
+    case "category":
+      return {
+        typeLabel: "Category",
+        displayName: att.name,
+        href: att.url_path
+          ? resolveAbsoluteUrl(categoryPath(att.url_path))
+          : portalBase,
+      };
+    case "material":
+      return {
+        typeLabel: "Study Material",
+        displayName: att.name,
+        href: att.uri
+          ? resolveAbsoluteUrl(att.uri)
+          : att.category_path
+            ? resolveAbsoluteUrl(categoryPath(att.category_path))
+            : portalBase,
+      };
+  }
+};
+
+/**
+ * 4. Send responsive email to user when an admin replies to a Support Ticket
+ */
+export async function sendQueryReplyEmail(details: {
+  recipientEmail: string;
+  recipientName?: string | null;
+  queryId: string;
+  subject: string;
+  replyMessage: string;
+  attachments?: QueryAttachment[];
+  status?: string;
+}): Promise<{ sent: boolean; error?: string }> {
+  try {
+    const portalBase = SITE_URL.replace(/\/$/, "");
+    const portalQueriesUrl = `${portalBase}/queries`;
+    const shortId = details.queryId.slice(0, 8);
+    const statusLabel = (details.status || "in_progress")
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase());
+
+    const replyHtml = markdownToEmailHtml(details.replyMessage);
+
+    const attachmentRows = (details.attachments || [])
+      .map((att) => {
+        const { typeLabel, displayName, href } = resolveQueryAttachmentDisplay(
+          att,
+          portalBase,
+        );
+
+        return `
+          <tr>
+            <td style="padding: 8px 0; border-bottom: 1px solid #f5f5f4;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td style="vertical-align: middle;">
+                    <span style="display: inline-block; font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #9a3412; background-color: #ffedd5; padding: 2px 7px; border-radius: 4px; margin-bottom: 4px;">
+                      ${escapeHtml(typeLabel)}
+                    </span>
+                    <div style="font-size: 14px; font-weight: 600; color: #1c1917; word-break: break-word;">
+                      <a href="${escapeHtml(href)}" style="color: #c2410c; text-decoration: none;">
+                        ${escapeHtml(displayName || href)} &rarr;
+                      </a>
+                    </div>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+        `;
+      })
+      .join("");
+
+    const attachmentsSection = attachmentRows
+      ? `
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #fffaf5; border: 1px solid #fed7aa; border-radius: 10px; margin-top: 18px;">
+          <tr>
+            <td style="padding: 14px 16px;">
+              <p style="margin: 0 0 8px 0; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #9a3412;">
+                Attachments &amp; Links
+              </p>
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                ${attachmentRows}
+              </table>
+            </td>
+          </tr>
+        </table>
+      `
+      : "";
+
+    const html = `
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Reply to Your Support Ticket</title>
+  <style>
+    @media only screen and (max-width: 600px) {
+      .email-container { width: 100% !important; border-radius: 12px !important; }
+      .email-pad { padding: 20px 16px !important; }
+      .cta-btn { display: block !important; width: 100% !important; box-sizing: border-box !important; text-align: center !important; }
+    }
+  </style>
+</head>
+<body style="margin: 0; padding: 0; background-color: #fdf8f3; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1c1917; -webkit-text-size-adjust: 100%; -ms-text-size-adjust: 100%;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #fdf8f3; padding: 24px 12px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" class="email-container" width="100%" cellspacing="0" cellpadding="0" border="0" style="max-width: 600px; background-color: #ffffff; border-radius: 16px; border: 1px solid #f0e4d7; overflow: hidden; box-shadow: 0 4px 12px rgba(217, 119, 6, 0.06);">
+          
+          <!-- Header -->
+          <tr>
+            <td class="email-pad" style="padding: 28px 28px 20px; background: linear-gradient(135deg, #fff7ed 0%, #ffffff 100%); border-bottom: 1px solid #fed7aa;">
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0">
+                <tr>
+                  <td>
+                    <span style="display: inline-block; font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: #c2410c; background-color: #ffedd5; padding: 3px 9px; border-radius: 999px;">
+                      Support Ticket #${escapeHtml(shortId)} &bull; ${escapeHtml(statusLabel)}
+                    </span>
+                    <h1 style="margin: 12px 0 4px 0; font-size: 20px; font-weight: 800; color: #1c1917; line-height: 1.3;">
+                      ${escapeHtml(details.subject)}
+                    </h1>
+                    <p style="margin: 0; font-size: 13px; color: #78716c;">
+                      HG Radheshyam Das Vani &bull; Support Desk
+                    </p>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Body -->
+          <tr>
+            <td class="email-pad" style="padding: 26px 28px;">
+              <p style="margin: 0 0 14px 0; font-size: 15px; line-height: 1.6; color: #1c1917;">
+                Hare Krishna <strong>${escapeHtml(details.recipientName || "Devotee")}</strong>,
+              </p>
+              <p style="margin: 0 0 18px 0; font-size: 14px; line-height: 1.6; color: #57534e;">
+                Please accept our humble obeisances. Our support team has responded to your query:
+              </p>
+
+              <!-- Reply Card -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="background-color: #fafaf9; border: 1px solid #e7e5e4; border-left: 4px solid #ea580c; border-radius: 10px;">
+                <tr>
+                  <td style="padding: 18px 18px 10px 18px;">
+                    ${replyHtml || '<p style="margin: 0 0 10px 0; font-size: 14px; color: #57534e;">Please see the attached resources below.</p>'}
+                  </td>
+                </tr>
+              </table>
+
+              ${attachmentsSection}
+
+              <!-- CTA Button -->
+              <table role="presentation" width="100%" cellspacing="0" cellpadding="0" border="0" style="margin-top: 24px;">
+                <tr>
+                  <td align="center">
+                    <a href="${escapeHtml(portalQueriesUrl)}" class="cta-btn" style="display: inline-block; background-color: #ea580c; color: #ffffff; padding: 13px 26px; text-decoration: none; border-radius: 10px; font-weight: 700; font-size: 14px;">
+                      View Full Thread on Portal &rarr;
+                    </a>
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>
+
+          <!-- Footer -->
+          <tr>
+            <td class="email-pad" style="padding: 20px 28px; background-color: #faf5ee; border-top: 1px solid #f3e8dc; text-align: center; font-size: 12px; color: #78716c; line-height: 1.6;">
+              <span style="display: block; color: #57534e; font-weight: 600;">
+                Radheshyam Das Vani Support (No-Reply)
+              </span>
+              <span style="display: block; margin-top: 4px; font-size: 11px; color: #a8a29e;">
+                This is an automated notification from manager@voicepune.com. For best tracking, please reply on the portal at
+                <a href="${escapeHtml(portalQueriesUrl)}" style="color: #c2410c; text-decoration: underline;">radheshyamdas.com/queries</a>.
+              </span>
+            </td>
+          </tr>
+
+        </table>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>
+    `;
+
+    await deliverEmail({
+      from: '"Radheshyam Das Vani (No-Reply)" <manager@voicepune.com>',
+      replyTo: "manager@voicepune.com",
+      to: details.recipientEmail,
+      subject: `Re: [Ticket #${shortId}] ${details.subject}`,
+      html,
+    });
+
+    return { sent: true };
+  } catch (err: unknown) {
+    const errMsg = err instanceof Error ? err.message : "Unknown email error";
+    console.error("[EmailService] Failed to send query reply email:", err);
+    return { sent: false, error: errMsg };
+  }
 }

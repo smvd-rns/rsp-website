@@ -78,6 +78,7 @@ export const BottomNav = () => {
   };
 
   const isAboutActive = pathname === "/about";
+  const isBooksActive = pathname?.startsWith("/books");
   const isContactActive = pathname === "/contact-us";
   const isCalendarActive = pathname === "/calendar";
   const isGalleryActive = pathname?.startsWith("/photo-gallery");
@@ -88,6 +89,7 @@ export const BottomNav = () => {
     pathname === "/" ||
     pathname.startsWith("/library") ||
     (!isAboutActive &&
+      !isBooksActive &&
       !isContactActive &&
       !isCalendarActive &&
       !isGalleryActive &&
@@ -146,17 +148,25 @@ export const BottomNav = () => {
         </a>
 
         {/* 3. Books (Left 3) */}
-        <a
-          href="https://voicepublication.in/collections/radheshyam-das-books"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] font-medium text-slate-500 hover:text-slate-800 transition-all active:scale-95"
+        <Link
+          href="/books"
+          className={cn(
+            "flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] transition-all active:scale-95",
+            isBooksActive
+              ? "text-[#1e3a8a] font-bold"
+              : "text-slate-500 hover:text-slate-800 font-medium"
+          )}
         >
-          <span className="flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5">
-            <BookOpen className="w-4 h-4 stroke-[1.9]" />
+          <span
+            className={cn(
+              "flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5 transition-all",
+              isBooksActive && "bg-[#1e3a8a]/12"
+            )}
+          >
+            <BookOpen className={cn("w-4 h-4", isBooksActive ? "stroke-[2.5]" : "stroke-[1.9]")} />
           </span>
           <span>Books</span>
-        </a>
+        </Link>
 
         {/* 4. SEARCH (DEAD CENTER - Elevated Dark Blue Button) */}
         <button

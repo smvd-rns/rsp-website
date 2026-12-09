@@ -300,7 +300,7 @@
   min-height: 88vh;
   background:
     linear-gradient(rgba(30, 32, 30, 0.72), rgba(30, 32, 30, 0.65)),
-    url("/api/drive-image/1O80a5yBfDyVcIcvN3xg4wQ5kC03quRt2?s=1600")
+    url("/api/drive-image/1g7ILOZPM_Q7ZSsCtG9cqV3jkqv92qm3q?s=1600")
     no-repeat center center / cover;
   display: flex;
   align-items: center;
@@ -850,9 +850,7 @@
   max-width: 420px;
   margin: 0 auto;
   aspect-ratio: 4 / 5;
-  border-radius: 16px;
   overflow: hidden;
-  box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.5);
 }
 
 .about-charcoal-name {
@@ -1274,7 +1272,7 @@
     clip-path: none !important;
     background:
       linear-gradient(rgba(30, 32, 30, 0.92), rgba(30, 32, 30, 0.94)),
-      url("/api/drive-image/1O80a5yBfDyVcIcvN3xg4wQ5kC03quRt2?s=1600")
+      url("/api/drive-image/1g7ILOZPM_Q7ZSsCtG9cqV3jkqv92qm3q?s=1600")
       no-repeat center top / cover !important;
   }
 

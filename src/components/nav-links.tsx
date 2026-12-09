@@ -18,7 +18,7 @@ const navLinks: {
   title: string;
 }[] = [
     {
-      href: "https://voicepublication.in/collections/radheshyam-das-books",
+      href: "/books",
       Icon: BookOpen,
       title: "Books",
     },

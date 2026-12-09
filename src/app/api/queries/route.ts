@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import type { Json } from "@/database.types";
+import { getSessionFromRequest } from "@/lib/auth-server";
 import { withApiLogging } from "@/lib/axiom-logger";
 import pool from "@/lib/db";
 import {
@@ -26,7 +27,11 @@ interface RateLimitRecord {
 }
 const rateLimitMap = new Map<string, RateLimitRecord>();
 
-const checkRateLimit = (ip: string, limit = 5, windowMs = 5 * 60 * 1000): boolean => {
+const checkRateLimit = (
+  ip: string,
+  limit = 5,
+  windowMs = 5 * 60 * 1000,
+): boolean => {
   if (!ip || ip === "unknown") return true;
   const now = Date.now();
   const record = rateLimitMap.get(ip);
@@ -48,17 +53,71 @@ const checkRateLimit = (ip: string, limit = 5, windowMs = 5 * 60 * 1000): boolea
 
 export const POST = withApiLogging("/api/queries", async (req: NextRequest) => {
   try {
-    // 1. IP Rate Limiting (Anti-Spam / Hacker Bot Protection)
+    // 1. Require authenticated user (no anonymous/guest submissions)
+    const session = await getSessionFromRequest(req);
+    if (!session?.userId) {
+      return NextResponse.json(
+        { error: "Please sign in to submit a support query." },
+        { status: 401 },
+      );
+    }
+    const authenticatedUserId = String(session.userId);
+
+    // 2. IP & User Rate Limiting (Anti-Spam / Misuse Protection)
     const clientIp =
       req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ||
       req.headers.get("x-real-ip") ||
       "unknown";
 
-    if (!checkRateLimit(clientIp, 5, 5 * 60 * 1000)) {
+    if (
+      !checkRateLimit(clientIp, 5, 5 * 60 * 1000) ||
+      !checkRateLimit(`user:${authenticatedUserId}`, 3, 15 * 60 * 1000)
+    ) {
       return NextResponse.json(
-        { error: "Too many submissions. Please wait a few minutes before trying again." },
+        {
+          error:
+            "Too many submissions. You can submit up to 3 queries every 15 minutes. Please wait before trying again.",
+        },
         { status: 429 },
       );
+    }
+
+    // Persistent DB-backed per-user rate limit (survives server restarts)
+    try {
+      const limitCheck = await pool.query<{
+        recent_count: string;
+        daily_count: string;
+      }>(
+        `SELECT
+          COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '15 minutes') AS recent_count,
+          COUNT(*) FILTER (WHERE created_at > NOW() - INTERVAL '24 hours') AS daily_count
+         FROM rsp.user_queries
+         WHERE user_id = $1`,
+        [authenticatedUserId],
+      );
+      const counts = limitCheck.rows?.[0];
+      if (counts) {
+        if (Number(counts.recent_count) >= 3) {
+          return NextResponse.json(
+            {
+              error:
+                "Too many submissions. You can submit up to 3 queries every 15 minutes. Please wait before trying again.",
+            },
+            { status: 429 },
+          );
+        }
+        if (Number(counts.daily_count) >= 10) {
+          return NextResponse.json(
+            {
+              error:
+                "Daily limit reached. You can submit up to 10 support queries per 24 hours.",
+            },
+            { status: 429 },
+          );
+        }
+      }
+    } catch (rateErr) {
+      console.warn("[API Queries] DB rate-limit check skipped:", rateErr);
     }
 
     const body = (await req.json()) as QueryRequestBody;
@@ -70,7 +129,7 @@ export const POST = withApiLogging("/api/queries", async (req: NextRequest) => {
       );
     }
 
-    // 2. Strict Input Length Caps & Sanitization
+    // 3. Strict Input Length Caps & Sanitization
     const guestName = (body.guest_name ?? "").trim().slice(0, 100) || null;
     const guestEmail = (body.guest_email ?? "").trim().slice(0, 100) || null;
     const subject = body.subject.trim().slice(0, 200);
@@ -86,7 +145,7 @@ export const POST = withApiLogging("/api/queries", async (req: NextRequest) => {
 
     const attachmentError = await validateQueryAttachments(
       body.attachments,
-      body.user_id,
+      authenticatedUserId,
     );
     if (attachmentError) {
       return attachmentError;
@@ -102,7 +161,7 @@ export const POST = withApiLogging("/api/queries", async (req: NextRequest) => {
         [
           guestName,
           guestEmail,
-          body.user_id ?? null,
+          authenticatedUserId,
           category,
           subject,
           message,
@@ -114,7 +173,10 @@ export const POST = withApiLogging("/api/queries", async (req: NextRequest) => {
         return NextResponse.json({ data: pgRes.rows[0] });
       }
     } catch (pgError) {
-      console.warn("[API Queries] Direct PG insertion failed, attempting fallback:", pgError);
+      console.warn(
+        "[API Queries] Direct PG insertion failed, attempting fallback:",
+        pgError,
+      );
     }
 
     const supabase = getSupabaseServerClient();
@@ -124,7 +186,7 @@ export const POST = withApiLogging("/api/queries", async (req: NextRequest) => {
       .insert({
         guest_name: guestName,
         guest_email: guestEmail,
-        user_id: body.user_id ?? null,
+        user_id: authenticatedUserId,
         category: category,
         subject: subject,
         message: message,

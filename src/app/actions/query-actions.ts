@@ -3,6 +3,8 @@
 import type { Json } from "@/database.types";
 import { createAdminClient } from "@/lib/admin-server";
 import { verifyAdmin } from "@/lib/auth-utils";
+import pool from "@/lib/db";
+import { sendQueryReplyEmail } from "@/lib/email-service";
 import { revalidateQueries } from "@/lib/revalidate";
 import {
   createQueryAttachmentUploadSession,
@@ -57,24 +59,47 @@ export const resolveQueryAttachment = async (fileName: string) => {
   }
 };
 
+const getOptionalAdminClient = () => {
+  try {
+    return createAdminClient();
+  } catch {
+    return null;
+  }
+};
+
 export const updateQueryStatus = async (
   id: string,
   status: "open" | "in_progress" | "resolved" | "closed",
 ) => {
   await verifyAdmin();
-  const adminClient = createAdminClient();
+  const adminClient = getOptionalAdminClient();
 
-  const { error } = await adminClient
-    .from("user_queries")
-    .update({
-      status,
-      updated_at: new Date().toISOString(),
-    })
-    .eq("id", id);
+  if (adminClient) {
+    const { error } = await adminClient
+      .from("user_queries")
+      .update({
+        status,
+        updated_at: new Date().toISOString(),
+      })
+      .eq("id", id);
 
-  if (error) {
-    console.error("Error updating query status:", error);
-    return { success: false, error: error.message };
+    if (error) {
+      console.error("Error updating query status:", error);
+      return { success: false, error: error.message };
+    }
+  } else {
+    try {
+      await pool.query(
+        "UPDATE rsp.user_queries SET status = $1, updated_at = NOW() WHERE id = $2",
+        [status, id],
+      );
+    } catch (err) {
+      console.error("Error updating query status via PG:", err);
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : "Database update failed",
+      };
+    }
   }
 
   await revalidateQueries();
@@ -89,52 +114,131 @@ export const createQueryReply = async (
   currentStatus?: string,
 ) => {
   const user = await verifyAdmin();
-  const adminClient = createAdminClient();
+  const adminClient = getOptionalAdminClient();
 
-  // Insert reply
-  const { error: replyError } = await adminClient.from("query_replies").insert({
-    query_id: queryId,
-    user_id: user.id,
-    message,
-    attachments: attachments as unknown as Json,
-  });
+  let subject: string | null = null;
+  let dbStatus: string | null = null;
+  let recipientEmail: string | null = null;
+  let recipientName: string | null = null;
 
-  if (replyError) {
-    console.error("Error creating query reply:", replyError);
-    return { success: false, error: replyError.message };
-  }
+  if (adminClient) {
+    // Insert reply
+    const { error: replyError } = await adminClient
+      .from("query_replies")
+      .insert({
+        query_id: queryId,
+        user_id: user.id,
+        message,
+        attachments: attachments as unknown as Json,
+      });
 
-  // Auto-set status to 'in_progress' if currently 'open' (avoid DB query if status provided by client)
-  let statusToCheck: string | null | undefined = currentStatus;
-  if (!statusToCheck) {
-    const { data: query } = await adminClient
+    if (replyError) {
+      console.error("Error creating query reply:", replyError);
+      return { success: false, error: replyError.message };
+    }
+
+    // Fetch query details for status update + email notification
+    const { data: queryRow } = await adminClient
       .from("user_queries")
-      .select("status")
+      .select("subject, status, guest_name, guest_email, users(name, email)")
       .eq("id", queryId)
       .single();
-    statusToCheck = query ? query.status : null;
+
+    subject = queryRow?.subject || null;
+    dbStatus = queryRow?.status || null;
+    const linkedUser = Array.isArray(queryRow?.users)
+      ? queryRow.users[0]
+      : queryRow?.users;
+    recipientEmail = linkedUser?.email || queryRow?.guest_email || null;
+    recipientName = linkedUser?.name || queryRow?.guest_name || null;
+
+    if (dbStatus !== "closed") {
+      await adminClient
+        .from("user_queries")
+        .update({
+          status: "closed",
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", queryId);
+    } else {
+      await adminClient
+        .from("user_queries")
+        .update({
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", queryId);
+    }
+  } else {
+    try {
+      await pool.query(
+        `INSERT INTO rsp.query_replies (query_id, user_id, message, attachments)
+         VALUES ($1, $2, $3, $4::jsonb)`,
+        [queryId, user.id, message, JSON.stringify(attachments ?? [])],
+      );
+
+      const queryRes = await pool.query<{
+        subject: string | null;
+        status: string | null;
+        guest_name: string | null;
+        guest_email: string | null;
+        user_name: string | null;
+        user_email: string | null;
+      }>(
+        `SELECT q.subject, q.status, q.guest_name, q.guest_email,
+                u.name AS user_name, u.email AS user_email
+         FROM rsp.user_queries q
+         LEFT JOIN rsp.users u ON CAST(u.id AS TEXT) = CAST(q.user_id AS TEXT)
+         WHERE q.id = $1`,
+        [queryId],
+      );
+      const row = queryRes.rows?.[0];
+      subject = row?.subject || null;
+      dbStatus = row?.status || null;
+      recipientEmail = row?.user_email || row?.guest_email || null;
+      recipientName = row?.user_name || row?.guest_name || null;
+
+      if (dbStatus !== "closed") {
+        await pool.query(
+          "UPDATE rsp.user_queries SET status = 'closed', updated_at = NOW() WHERE id = $1",
+          [queryId],
+        );
+      } else {
+        await pool.query(
+          "UPDATE rsp.user_queries SET updated_at = NOW() WHERE id = $1",
+          [queryId],
+        );
+      }
+    } catch (err) {
+      console.error("Error creating query reply via PG:", err);
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : "Failed to save reply",
+      };
+    }
   }
 
-  if (statusToCheck === "open") {
-    await adminClient
-      .from("user_queries")
-      .update({
-        status: "in_progress",
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", queryId);
-  } else {
-    await adminClient
-      .from("user_queries")
-      .update({
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", queryId);
-  }
+  const nextStatus = "closed";
 
   await revalidateQueries();
 
-  return { success: true };
+  let emailSent = false;
+  let emailError: string | undefined;
+
+  if (recipientEmail && subject) {
+    const emailResult = await sendQueryReplyEmail({
+      recipientEmail,
+      recipientName,
+      queryId,
+      subject,
+      replyMessage: message,
+      attachments,
+      status: nextStatus || "in_progress",
+    });
+    emailSent = emailResult.sent;
+    emailError = emailResult.error;
+  }
+
+  return { success: true, emailSent, emailError };
 };
 
 export interface ForwardQueryEmailInput {
@@ -387,25 +491,40 @@ export const forwardQueryEmailAction = async ({
       note: note?.trim() || null,
     };
 
-    const adminClient = createAdminClient();
-    const { data: currentQuery } = await adminClient
-      .from("user_queries")
-      .select("forward_history")
-      .eq("id", query.id)
-      .single();
+    const adminClient = getOptionalAdminClient();
+    if (adminClient) {
+      const { data: currentQuery } = await adminClient
+        .from("user_queries")
+        .select("forward_history")
+        .eq("id", query.id)
+        .single();
 
-    const existingHistory = normalizeForwardHistory(
-      currentQuery?.forward_history,
-    );
-    const updatedHistory = [...existingHistory, forwardRecord];
+      const existingHistory = normalizeForwardHistory(
+        currentQuery?.forward_history,
+      );
+      const updatedHistory = [...existingHistory, forwardRecord];
 
-    await adminClient
-      .from("user_queries")
-      .update({
-        forward_history: updatedHistory as unknown as Json,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", query.id);
+      await adminClient
+        .from("user_queries")
+        .update({
+          forward_history: updatedHistory as unknown as Json,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", query.id);
+    } else {
+      const res = await pool.query<{ forward_history: unknown }>(
+        "SELECT forward_history FROM rsp.user_queries WHERE id = $1",
+        [query.id],
+      );
+      const existingHistory = normalizeForwardHistory(
+        res.rows?.[0]?.forward_history,
+      );
+      const updatedHistory = [...existingHistory, forwardRecord];
+      await pool.query(
+        "UPDATE rsp.user_queries SET forward_history = $1::jsonb, updated_at = NOW() WHERE id = $2",
+        [JSON.stringify(updatedHistory), query.id],
+      );
+    }
 
     await revalidateQueries();
 

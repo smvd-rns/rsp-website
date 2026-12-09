@@ -13,7 +13,7 @@ export const AcademicCorporate = () => {
           <div className="about-collage-grid">
             <div className="about-collage-card-main reveal-3d">
               <img
-                src="/api/drive-image/10AOjH1NOwY0oWFkkS5fZclmRlviAM7SF?s=800"
+                src="/api/drive-image/1tSsM7UmhQIaUfR_9uWF9QVdDOy1P0nDg?s=800"
                 alt="Academic Lectures at Universities"
                 width={800}
                 height={500}
@@ -40,10 +40,10 @@ export const AcademicCorporate = () => {
               </p>
               <div className="about-academic-logos reveal-blur">
                 {[
-                  { name: "MIT", id: "1dphjJV0ZX4x8oAWBBknq4Ez30B9eUFSN" },
-                  { name: "HARVARD", id: "1quy14LZTA-A00S9lbmpi7eOEy9Cn5Fs9" },
-                  { name: "STANFORD", id: "1s4yTeIC3p6TSs5671kg7DH4d2MKkViXR" },
-                  { name: "CORNELL", id: "1cE5k3rZb5IuDB_VG5PUKOTYBWBMukX3W" },
+                  { name: "MIT", id: "1LwcDg3x76KOueEQ1oN7mx8cHzrOybV5X" },
+                  { name: "HARVARD", id: "1BF7nbYAa_3PFiNELz_NfNr-L_JfPI5xt" },
+                  { name: "STANFORD", id: "1tWvv-Yt9wQIaYyIVXG-2XYU4o-Mxvy5H" },
+                  { name: "CORNELL", id: "1uGcmSn2rd6pSKqBr-74Q5Cqdg1W0zYmB" },
                 ].map((logo) => (
                   <img
                     key={logo.name}
@@ -95,7 +95,7 @@ export const AcademicCorporate = () => {
 
             <div className="about-collage-card-main reveal-3d">
               <img
-                src="/api/drive-image/1TxJjw3uM8TrVckyQqnt_kZ5RBmBNZfZ4?s=800"
+                src="/api/drive-image/1uEakZS7ccQohcazK_E1zvEgMtEuHAfSu?s=800"
                 alt="Corporate Training Seminar"
                 width={800}
                 height={500}

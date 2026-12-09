@@ -1,15 +1,15 @@
 // biome-ignore-all lint/suspicious/noArrayIndexKey: ok
 
 const logos = [
-  { name: "Bank of America", id: "1UyiyDJ-G8iup-g8aTUP7n026eOzPsy5n" },
-  { name: "Microsoft", id: "1XTcqqVivWy3Tl-xQyxe2ss63wa7vk4dU" },
-  { name: "Amazon", id: "1KOC3TnR5ST180lBOaO6iS-qR1sYmXAfi" },
-  { name: "Infosys", id: "1HD7uO_MzRk3CdutLp6SEtuHX-sj6NLxa" },
-  { name: "Deutsche Bank", id: "1er3fAvk4yaAUdgwrkJ9AcM1TS-UbSuCK" },
-  { name: "MIT", id: "1dphjJV0ZX4x8oAWBBknq4Ez30B9eUFSN" },
-  { name: "Harvard", id: "1quy14LZTA-A00S9lbmpi7eOEy9Cn5Fs9" },
-  { name: "Stanford", id: "1s4yTeIC3p6TSs5671kg7DH4d2MKkViXR" },
-  { name: "Cornell", id: "1cE5k3rZb5IuDB_VG5PUKOTYBWBMukX3W" },
+  { name: "Bank of America", id: "1s7lnH1ZBY0IaCul6A3PF6jfpE4sz9WJz" },
+  { name: "Microsoft", id: "1tSLIoOV4cewyttuZRVsp4UsNOnu9OIVU" },
+  { name: "Amazon", id: "14X2g17pwg68k9o6RKDRpJYZUNs_uouIz" },
+  { name: "Infosys", id: "1lhdBQQ86hkgnAsSwct8VvCCPXE6gqgMq" },
+  { name: "Deutsche Bank", id: "1RUCBz_EDKWMw-anr-y_Ky6ObkrgpSehH" },
+  { name: "MIT", id: "1LwcDg3x76KOueEQ1oN7mx8cHzrOybV5X" },
+  { name: "Harvard", id: "1BF7nbYAa_3PFiNELz_NfNr-L_JfPI5xt" },
+  { name: "Stanford", id: "1tWvv-Yt9wQIaYyIVXG-2XYU4o-Mxvy5H" },
+  { name: "Cornell", id: "1uGcmSn2rd6pSKqBr-74Q5Cqdg1W0zYmB" },
 ];
 
 export const LogoMarquee = () => {

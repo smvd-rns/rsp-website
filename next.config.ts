@@ -140,6 +140,8 @@ const nextConfig: NextConfig = {
                 "https://img.youtube.com",
                 "https://*.youtube-nocookie.com",
                 "https://*.youtube.com",
+                "https://cdn.shopify.com",
+                "https://voicepublication.in",
                 process.env["NEXT_PUBLIC_ASSET_PROXY"],
               ]
                 .filter(Boolean)

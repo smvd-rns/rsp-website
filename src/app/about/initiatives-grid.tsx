@@ -45,7 +45,7 @@ export const InitiativesGrid = () => {
           <div className="relative flex flex-col items-center reveal-right">
             <div className="about-collage-card-main">
               <img
-                src="/api/drive-image/1VIFtHqP7296imNEjGvOnH0PX7uAkT0LR?s=800"
+                src="/api/drive-image/1swZB_AWEbAK50NAY3Qxreg7mALoXN7q_?s=800"
                 alt="VOICE Group Sessions"
                 width={800}
                 height={600}
@@ -55,7 +55,7 @@ export const InitiativesGrid = () => {
             </div>
             <div className="about-collage-card-sub">
               <img
-                src="/api/drive-image/1YegKFccNvGmfrNRcIA2igOIGabafFMWd?s=600"
+                src="/api/drive-image/1VCafabdKsIwzxw1-gRRIMKSgOVrf4C1S?s=600"
                 alt="VOICE Class Activity"
                 width={600}
                 height={450}

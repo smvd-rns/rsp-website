@@ -24,6 +24,7 @@ export const HeaderActions = () => {
     session?.user?.user_metadata?.["role"] === "admin";
 
   const isAboutActive = pathname === "/about";
+  const isBooksActive = pathname?.startsWith("/books");
   const isContactActive = pathname === "/contact-us";
   const isCalendarActive = pathname === "/calendar";
   const isGalleryActive = pathname?.startsWith("/photo-gallery");
@@ -32,6 +33,7 @@ export const HeaderActions = () => {
     pathname === "/" ||
     pathname?.startsWith("/library") ||
   (!isAboutActive &&
+    !isBooksActive &&
     !isContactActive &&
     !isCalendarActive &&
     !isGalleryActive &&
@@ -78,14 +80,17 @@ export const HeaderActions = () => {
         >
           About
         </Link>
-        <a
-          href="https://voicepublication.in/collections/radheshyam-das-books"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-2.5 py-1.5 rounded-lg text-white/90 hover:text-white hover:bg-white/15 transition-colors"
+        <Link
+          href="/books"
+          className={cn(
+            "px-2.5 py-1.5 rounded-lg transition-all",
+            isBooksActive
+              ? "bg-white/25 text-white font-bold ring-1 ring-white/40 shadow-xs drop-shadow-xs"
+              : "text-white/90 hover:text-white hover:bg-white/15"
+          )}
         >
           Books
-        </a>
+        </Link>
         <a
           href="https://courses.radheshyamdas.com/"
           target="_blank"

@@ -83,6 +83,65 @@ export const useQueryDetail = (id?: string | null) =>
       replies: QueryReplyWithUser[];
     } | null> => {
       if (!id) return null;
+
+      try {
+        const res = await fetch(
+          `/api/admin/queries?id=${encodeURIComponent(id)}`,
+        );
+        if (res.ok) {
+          const json = await res.json();
+          if (json?.data?.query) {
+            const serverQuery = json.data.query as UserQueryWithUser;
+            const serverReplies = (json.data.replies ||
+              []) as QueryReplyWithUser[];
+
+            const db = await getDB();
+            if (db) {
+              await db.put(STORE.USER_QUERIES, {
+                id: serverQuery.id,
+                user_id: serverQuery.user_id,
+                guest_email: serverQuery.guest_email,
+                guest_name: serverQuery.guest_name,
+                subject: serverQuery.subject,
+                message: serverQuery.message,
+                category: serverQuery.category,
+                status: serverQuery.status,
+                attachments: serverQuery.attachments,
+                forward_history: serverQuery.forward_history,
+                created_at: serverQuery.created_at,
+                updated_at: serverQuery.updated_at,
+              });
+              for (const r of serverReplies) {
+                await db.put(STORE.QUERY_REPLIES, {
+                  id: r.id,
+                  query_id: r.query_id,
+                  user_id: r.user_id,
+                  message: r.message,
+                  attachments: r.attachments,
+                  updated_at: r.updated_at,
+                });
+              }
+            }
+
+            return {
+              query: {
+                ...serverQuery,
+                attachments: normalizeQueryAttachments(serverQuery.attachments),
+                forward_history: normalizeForwardHistory(
+                  serverQuery.forward_history,
+                ),
+              },
+              replies: serverReplies.map((r) => ({
+                ...r,
+                attachments: normalizeQueryAttachments(r.attachments),
+              })),
+            };
+          }
+        }
+      } catch {
+        // Fallback to IndexedDB when offline or non-admin
+      }
+
       const db = await getDB();
       if (!db) return null;
 
