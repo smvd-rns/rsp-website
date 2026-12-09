@@ -116,7 +116,7 @@ const BookCard = ({ book, index, onSelect }: BookCardProps) => {
                   src={src}
                   alt={`${book.title} - photo ${idx + 1}`}
                   referrerPolicy="no-referrer"
-                  className="h-full w-full shrink-0 object-cover transition-transform duration-300 group-hover:scale-105"
+                  className="h-full w-full shrink-0 object-contain transition-transform duration-300 group-hover:scale-[1.03]"
                   loading="lazy"
                 />
               ))}
@@ -475,7 +475,7 @@ export const BooksCatalog = ({ books }: BooksCatalogProps) => {
                           src={src}
                           alt={`${selectedBook.title} - photo ${idx + 1}`}
                           referrerPolicy="no-referrer"
-                          className="h-full w-full shrink-0 object-cover"
+                          className="h-full w-full shrink-0 object-contain"
                         />
                       ))}
                     </div>
