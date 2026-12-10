@@ -92,7 +92,8 @@ export async function GET(req: NextRequest) {
         END AS authority_relationship,
         COALESCE(u.role, 2) AS role_id,
         COALESCE(r.name, 'User') AS role_name,
-        u.avatar_url
+        u.avatar_url,
+        u.created_at
       FROM rsp.users u
       LEFT JOIN rsp.roles r ON r.id = u.role
       ${whereSql}
@@ -114,7 +115,9 @@ export async function GET(req: NextRequest) {
       authority_email: row.authority_email || null,
       authority_relationship: row.authority_relationship || null,
       role_id: Number(row.role_id),
-      created_at: new Date().toISOString(),
+      created_at: row.created_at
+        ? new Date(row.created_at).toISOString()
+        : null,
       avatar_url: row.avatar_url || null,
       roles: {
         name: row.role_name,
