@@ -10,6 +10,7 @@ import {
 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
+import { getMaterialDirectUrl } from "@/components/media-preview-modal";
 import { Button } from "@/components/ui/button";
 import {
   Tooltip,
@@ -56,7 +57,7 @@ export const MaterialBadge = ({
 
   const handleDirectDownload = (e: React.MouseEvent) => {
     e.stopPropagation();
-    window.open(getAssetUrl(uri), "_blank", "noopener,noreferrer");
+    window.open(getMaterialDirectUrl(mat), "_blank", "noopener,noreferrer");
   };
 
   const handleCopyLink = async (e: React.MouseEvent) => {

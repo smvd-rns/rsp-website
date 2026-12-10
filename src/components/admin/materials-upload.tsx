@@ -9,6 +9,7 @@ import {
   UploadCloud,
 } from "lucide-react";
 import { useRef, useState } from "react";
+import { extractGoogleDriveId } from "@/components/media-preview-modal";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
@@ -157,17 +158,23 @@ export const MaterialsUpload = ({
   };
 
   const handleAddLink = () => {
-    if (!linkName || !linkUrl) {
+    const cleanName = linkName.trim();
+    const rawUrl = linkUrl.trim();
+    if (!cleanName || !rawUrl) {
       toast.error("Please fill in both fields");
       return;
     }
-    if (!linkUrl.startsWith("http://") && !linkUrl.startsWith("https://")) {
+    if (!rawUrl.startsWith("http://") && !rawUrl.startsWith("https://")) {
       toast.error("URL must start with http:// or https://");
       return;
     }
+    const driveId = extractGoogleDriveId(rawUrl);
+    const normalizedUrl = driveId
+      ? `https://drive.google.com/file/d/${driveId}/view`
+      : rawUrl;
     const newMat: MaterialFile = {
-      name: linkName,
-      storage_key: linkUrl,
+      name: cleanName,
+      storage_key: normalizedUrl,
       is_link: true,
       is_generic: false,
       deleted: false,

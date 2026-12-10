@@ -36,6 +36,19 @@ export type MaterialFormat =
   | "image"
   | "other";
 
+export function extractGoogleDriveId(uri: string): string | null {
+  const trimmed = uri.trim();
+  if (!trimmed) return null;
+  if (/^[\w-]{10,}$/.test(trimmed)) return trimmed;
+  if (
+    /^https?:\/\/(?:drive|docs)\.google\.com\//i.test(trimmed)
+  ) {
+    const match = trimmed.match(/(?:\/d\/|id=)([\w-]{10,})/);
+    return match?.[1] ?? null;
+  }
+  return null;
+}
+
 export function getMaterialIframeUrl(mat: Material): string {
   const uri = mat.uri?.trim() || "";
   if (!uri) return "";
@@ -48,9 +61,9 @@ export function getMaterialIframeUrl(mat: Material): string {
       return `https://www.youtube-nocookie.com/embed/${ytMatch[1]}?autoplay=1&modestbranding=1&rel=0`;
     }
 
-    const driveMatch = uri.match(/(?:\/d\/|id=)([\w-]{10,})/);
-    if (driveMatch?.[1]) {
-      return `https://drive.google.com/file/d/${driveMatch[1]}/preview`;
+    const driveId = extractGoogleDriveId(uri);
+    if (driveId) {
+      return `https://drive.google.com/file/d/${driveId}/preview`;
     }
 
     // Direct office doc/ppt preview via Google Docs viewer
@@ -72,15 +85,28 @@ export function getMaterialDirectUrl(mat: Material): string {
   const uri = mat.uri?.trim() || "";
   if (!uri) return "";
 
+  const driveId = extractGoogleDriveId(uri);
+  if (driveId) {
+    return `https://drive.google.com/file/d/${driveId}/view`;
+  }
+
   if (/^https?:\/\//i.test(uri)) {
     return uri;
   }
 
-  if (/^[\w-]{10,}$/.test(uri)) {
-    return `https://drive.google.com/file/d/${uri}/view`;
+  return getAssetUrl(uri);
+}
+
+export function getMaterialDownloadUrl(mat: Material): string {
+  const uri = mat.uri?.trim() || "";
+  if (!uri) return "";
+
+  const driveId = extractGoogleDriveId(uri);
+  if (driveId) {
+    return `https://drive.google.com/uc?export=download&id=${driveId}`;
   }
 
-  return getAssetUrl(uri);
+  return getMaterialDirectUrl(mat);
 }
 
 export function detectMaterialFormat(
@@ -106,7 +132,8 @@ export function detectMaterialFormat(
     lowerName.endsWith(".pptx") ||
     lowerName.endsWith(".ppt") ||
     lowerType.includes("presentation") ||
-    lowerType.includes("powerpoint")
+    lowerType.includes("powerpoint") ||
+    lowerUri.includes("docs.google.com/presentation")
   ) {
     return "presentation";
   }
@@ -125,7 +152,8 @@ export function detectMaterialFormat(
     lowerName.endsWith(".txt") ||
     lowerName.endsWith(".rtf") ||
     lowerType.includes("word") ||
-    lowerType.includes("document")
+    lowerType.includes("document") ||
+    lowerUri.includes("docs.google.com/document")
   ) {
     return "document";
   }
@@ -145,7 +173,8 @@ export function detectMaterialFormat(
     lowerName.endsWith(".xls") ||
     lowerName.endsWith(".csv") ||
     lowerType.includes("sheet") ||
-    lowerType.includes("excel")
+    lowerType.includes("excel") ||
+    lowerUri.includes("docs.google.com/spreadsheets")
   ) {
     return "spreadsheet";
   }
@@ -264,7 +293,8 @@ export const MediaPreviewModal = () => {
       ? getMaterialDirectUrl(material)
       : "";
 
-  const downloadUrl = !isVideo && material ? getMaterialDirectUrl(material) : "";
+  const downloadUrl =
+    !isVideo && material ? getMaterialDownloadUrl(material) : "";
   const formattedSize = material?.size ? formatBytes(parseSize(material.size)) : null;
 
   const handleClose = () => {
