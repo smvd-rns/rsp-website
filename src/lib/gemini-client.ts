@@ -12,6 +12,7 @@ export const GEMINI_EMBED_MODEL_V2 = "gemini-embedding-2";
 export const GEMINI_EMBED_DIMS = 768;
 
 const RATE_LIMIT_COOLDOWN_MS = 10 * 60_000; // 10 minutes
+const TRANSIENT_COOLDOWN_MS = 15_000; // 15 seconds for 503 high-demand spikes
 let roundRobinIndex = 0;
 const keyCooldowns = new Map<string, number>();
 
@@ -62,7 +63,9 @@ const fetchWithKeyRotation = async <T>(
 
       if (res.status === 429 || res.status === 503) {
         const errText = await res.text();
-        keyCooldowns.set(cooldownKey, Date.now() + RATE_LIMIT_COOLDOWN_MS);
+        const cooldownMs =
+          res.status === 503 ? TRANSIENT_COOLDOWN_MS : RATE_LIMIT_COOLDOWN_MS;
+        keyCooldowns.set(cooldownKey, Date.now() + cooldownMs);
         lastError = new Error(
           `Gemini rate/capacity error (${res.status}): ${errText.slice(0, 200)}`,
         );

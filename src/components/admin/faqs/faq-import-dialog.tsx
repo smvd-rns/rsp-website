@@ -57,19 +57,8 @@ export const FaqImportDialog = ({
         setProgressText(
           `Importing ${i + 1}/${files.length}: ${file.name}...`,
         );
-        const formData = new FormData();
-        formData.append("files", file);
-        formData.append("publish", String(publishImmediately));
-        if (sourceDate) {
-          formData.append("sourceDate", sourceDate);
-        }
-
-        const res = await fetch("/api/admin/faqs/import-file", {
-          method: "POST",
-          body: formData,
-        });
-
-        const rawText = await res.text();
+        let res: Response | null = null;
+        let rawText = "";
         let data: {
           success?: boolean;
           importedCount?: number;
@@ -77,27 +66,66 @@ export const FaqImportDialog = ({
           errors?: string[];
           error?: string;
         } = {};
-        if (rawText.trim()) {
-          try {
-            data = JSON.parse(rawText);
-          } catch {
-            allErrors.push(
-              `${file.name}: Server returned non-JSON response (HTTP ${res.status}).`,
-            );
-            setImportProgress((prev) =>
-              prev
-                ? {
-                    ...prev,
-                    doneFiles: i + 1,
-                    logs: [
-                      ...prev.logs,
-                      `[${i + 1}/${files.length}] ${file.name}: Error (HTTP ${res.status})`,
-                    ],
-                  }
-                : prev,
-            );
-            continue;
+
+        for (let attempt = 1; attempt <= 2; attempt++) {
+          const formData = new FormData();
+          formData.append("files", file);
+          formData.append("publish", String(publishImmediately));
+          if (sourceDate) {
+            formData.append("sourceDate", sourceDate);
           }
+
+          res = await fetch("/api/admin/faqs/import-file", {
+            method: "POST",
+            body: formData,
+          });
+
+          rawText = await res.text();
+          data = {};
+          if (rawText.trim()) {
+            try {
+              data = JSON.parse(rawText);
+            } catch {
+              break;
+            }
+          }
+
+          const errText = `${data.error || ""} ${(data.errors || []).join(" ")}`;
+          const isTransient =
+            errText.includes("503") ||
+            errText.includes("UNAVAILABLE") ||
+            errText.includes("cooldown");
+          if (res.ok && data.success && !isTransient) {
+            break;
+          }
+          if (!isTransient || attempt === 2) {
+            break;
+          }
+          setProgressText(
+            `Gemini busy (503), retrying ${file.name} in 5s...`,
+          );
+          await new Promise((r) => setTimeout(r, 5000));
+        }
+
+        if (!res) continue;
+
+        if (rawText.trim() && Object.keys(data).length === 0) {
+          allErrors.push(
+            `${file.name}: Server returned non-JSON response (HTTP ${res.status}).`,
+          );
+          setImportProgress((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  doneFiles: i + 1,
+                  logs: [
+                    ...prev.logs,
+                    `[${i + 1}/${files.length}] ${file.name}: Error (HTTP ${res.status})`,
+                  ],
+                }
+              : prev,
+          );
+          continue;
         }
 
         if (!res.ok || !data.success) {

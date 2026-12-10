@@ -207,9 +207,22 @@ ${clipped}`;
           await Promise.all(
             chunk.map(async ({ item, idx }) => {
               const cleanQuestion = item.question.trim();
+              const cleanAnswer = item.answer.trim();
+              const normAnswerPrefix = cleanAnswer
+                .slice(0, 240)
+                .toLowerCase()
+                .replace(/[^a-z0-9]+/g, " ")
+                .trim();
+
               const existingFaq = await query(
-                `SELECT id FROM prod.faqs WHERE lower(trim(question)) = lower(trim($1)) LIMIT 1`,
-                [cleanQuestion],
+                `SELECT id FROM prod.faqs
+                 WHERE lower(trim(question)) = lower(trim($1))
+                    OR (
+                      length($2) >= 40
+                      AND trim(regexp_replace(lower(left(answer, 240)), '[^a-z0-9]+', ' ', 'g')) = $2
+                    )
+                 LIMIT 1`,
+                [cleanQuestion, normAnswerPrefix],
               );
               if ((existingFaq.rowCount ?? 0) > 0) {
                 totalSkipped++;
