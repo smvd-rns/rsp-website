@@ -1,8 +1,13 @@
-import mammoth from "mammoth";
 import { type NextRequest, NextResponse } from "next/server";
 import { PDFParse } from "pdf-parse";
 import { verifyAdmin } from "@/lib/auth-utils";
 import { query } from "@/lib/db";
+import { docxToMarkdown } from "@/lib/docx-markdown";
+import { ensureFaqCategory } from "@/lib/faq-auto-categorize";
+import {
+  ensureFaqCategoryLinksTable,
+  syncFaqCategoryLinks,
+} from "@/lib/faq-category-links";
 import { invalidateFaqSearchCache } from "@/lib/faq-search-cache";
 import {
   embedGeminiText,
@@ -17,7 +22,8 @@ export const maxDuration = 300;
 interface ExtractedFaqItem {
   question: string;
   answer: string;
-  category: string;
+  category?: string;
+  categories?: string[];
   tags: string[];
   attachments?: Array<{
     title: string;
@@ -39,8 +45,7 @@ const extractTextFromFile = async (file: File): Promise<string> => {
   const buffer = Buffer.from(await file.arrayBuffer());
 
   if (name.endsWith(".docx")) {
-    const result = await mammoth.extractRawText({ buffer });
-    return result.value;
+    return docxToMarkdown(buffer);
   }
 
   if (name.endsWith(".pdf")) {
@@ -83,6 +88,12 @@ const ensureCategory = async (name: string): Promise<number> => {
 export async function POST(request: NextRequest) {
   try {
     await verifyAdmin();
+    await ensureFaqCategoryLinksTable();
+
+    const existingCatRes = await query(
+      `SELECT name FROM prod.faq_categories ORDER BY order_ind ASC NULLS LAST, id ASC`,
+    );
+    const existingCatNames = existingCatRes.rows.map((r) => String(r.name));
 
     const formData = await request.formData();
     const files = formData
@@ -129,12 +140,12 @@ Source file: "${file.name}"
 
 Extract every distinct Question and Answer pair from the transcript below.
 Rules:
-1. Preserve HG Radheshyam Prabhu's answer faithfully and completely in clean Markdown (do not summarize away details or stories).
+1. Preserve HG Radheshyam Prabhu's answer 100% faithfully and completely in clean Markdown—keep all existing **bold**, *italic*, lists, Sanskrit ślokas, and concluding sentences verbatim (do not summarize or drop any trailing lines).
 2. Clean up the question into a clear, standalone question while keeping the questioner's intent.
-3. Assign 1 broad "category" (examples: "Chaitanya Lila", "Krishna Lila", "Bhagavad Gita", "Sadhana & Chanting", "Relationships & Mind", "Philosophy & Shastra", "General Q&A").
+3. Assign 1 to 3 relevant "categories" (array of strings, primary first) based on the nature of the question and answer. Prefer existing categories ([${existingCatNames.join(", ")}]) when they fit, or introduce concise 1-3 word categories (e.g. "Scientific", "Preaching", "ISKCON", "Contradictions", "Chaitanya Lila", "Krishna Lila", "Bhagavad Gita", "Sadhana & Chanting", "Relationships & Mind", "Philosophy & Shastra", "General Q&A").
 4. Assign 2 to 5 concise lowercase "tags" (e.g. ["chanting", "mind-control", "humility"]).
 5. If the answer contains any URLs or explicit references to external materials/links, extract them into "attachments": [{ "title": "...", "url": "...", "type": "link" }]. Otherwise use [].
-6. Return strictly valid JSON: { "items": [ { "question": "...", "answer": "...", "category": "...", "tags": ["..."], "attachments": [] } ] }
+6. Return strictly valid JSON: { "items": [ { "question": "...", "answer": "...", "categories": ["..."], "tags": ["..."], "attachments": [] } ] }
 
 Transcript:
 ${clipped}`;
@@ -149,9 +160,14 @@ ${clipped}`;
           const item = items[idx];
           if (!item.question?.trim() || !item.answer?.trim()) continue;
 
-          const categoryId = await ensureCategory(
-            item.category || "General Q&A",
+          const rawCats = Array.isArray(item.categories) && item.categories.length > 0
+            ? item.categories
+            : [item.category || "General Q&A"];
+          const ensuredCats = await Promise.all(
+            rawCats.slice(0, 3).map((c) => ensureFaqCategory(c)),
           );
+          const categoryId = ensuredCats[0]?.id ?? (await ensureCategory("General Q&A"));
+          const categoryIds = ensuredCats.map((c) => c.id);
           const tags = Array.isArray(item.tags)
             ? item.tags.map((t) => t.trim().toLowerCase()).filter(Boolean)
             : [];
@@ -173,10 +189,11 @@ ${clipped}`;
             ).catch(() => [] as number[]),
           ]);
 
-          await query(
+          const inserted = await query(
             `INSERT INTO prod.faqs
-              (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, CURRENT_DATE, $8, $9, $10, $11, now())`,
+              (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2, auto_categorized_at, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, CURRENT_DATE, $8, $9, $10, $11, now(), now())
+             RETURNING id`,
             [
               categoryId,
               item.question.trim(),
@@ -191,6 +208,10 @@ ${clipped}`;
               embeddingV2.length > 0 ? embeddingV2 : null,
             ],
           );
+          const newFaqId = Number(inserted.rows[0]?.id);
+          if (Number.isFinite(newFaqId) && newFaqId > 0) {
+            await syncFaqCategoryLinks(newFaqId, categoryId, categoryIds);
+          }
           totalImported++;
         }
       } catch (err) {

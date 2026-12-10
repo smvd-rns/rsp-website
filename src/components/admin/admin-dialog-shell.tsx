@@ -36,16 +36,21 @@ export const AdminDialogShell = ({
 }: AdminDialogShellProps) => {
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className={maxWidthClass}>
-        <form onSubmit={onSubmit}>
-          <DialogHeader>
+      <DialogContent className={`${maxWidthClass} max-h-[90vh] flex flex-col`}>
+        <form
+          onSubmit={onSubmit}
+          className="flex flex-col min-h-0 flex-1 overflow-hidden"
+        >
+          <DialogHeader className="shrink-0">
             <DialogTitle>{title}</DialogTitle>
             <DialogDescription>{description}</DialogDescription>
           </DialogHeader>
 
-          <div className="grid gap-4 py-4">{children}</div>
+          <div className="grid gap-4 py-4 overflow-y-auto pr-1 flex-1 min-h-0">
+            {children}
+          </div>
 
-          <DialogFooter>
+          <DialogFooter className="pt-3 border-t border-border/60 shrink-0">
             <Button
               type="button"
               variant="outline"

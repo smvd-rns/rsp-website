@@ -210,6 +210,7 @@ const countOccurrences = (haystackTokens: string[], needle: string): number => {
 export interface LocalSearchableFaq {
   id: number;
   category_id: number;
+  category_ids?: number[] | null;
   question: string;
   answer: string;
   tags?: string[] | null;
@@ -384,8 +385,11 @@ export const searchFaqsLocally = <T extends LocalSearchableFaq>(
 ): Array<T & { score: number }> => {
   let filtered = items;
   if (options?.categoryId) {
+    const targetCatId = options.categoryId;
     filtered = filtered.filter(
-      (item) => item.category_id === options.categoryId,
+      (item) =>
+        item.category_id === targetCatId ||
+        Boolean(item.category_ids?.includes(targetCatId)),
     );
   }
   if (options?.tag) {

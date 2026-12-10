@@ -1,9 +1,11 @@
 import { query } from "@/lib/db";
+import { ensureFaqCategoryLinksTable } from "@/lib/faq-category-links";
 import type { Faq, FaqCategory } from "@/types";
 
 export interface CachedFaqVector {
   id: number;
   category_id: number;
+  category_ids?: number[];
   question: string;
   answer: string;
   order_ind: number | null;
@@ -91,15 +93,24 @@ export const loadPublishedFaqVectors = async (): Promise<CachedFaqVector[]> => {
 
   inflightLoad = (async () => {
     try {
+      await ensureFaqCategoryLinksTable();
       const res = await query(
-        `SELECT id, category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, view_count, like_count, embedding, embedding_v2
-         FROM prod.faqs
-         WHERE is_published = true
-         ORDER BY order_ind ASC NULLS LAST, id DESC`,
+        `SELECT f.id, f.category_id,
+                COALESCE(
+                  NULLIF(ARRAY(SELECT l.category_id FROM prod.faq_category_links l WHERE l.faq_id = f.id ORDER BY l.category_id), '{}'::int[]),
+                  ARRAY[f.category_id]
+                ) AS category_ids,
+                f.question, f.answer, f.order_ind, f.is_published, f.tags, f.attachments, f.source_date, f.source_file, f.slug, f.view_count, f.like_count, f.embedding, f.embedding_v2
+         FROM prod.faqs f
+         WHERE f.is_published = true
+         ORDER BY f.order_ind ASC NULLS LAST, f.id DESC`,
       );
 
       cachedVectors = res.rows.map((row) => ({
         ...row,
+        category_ids: Array.isArray(row.category_ids)
+          ? row.category_ids.map(Number)
+          : [Number(row.category_id)],
         tags: Array.isArray(row.tags) ? row.tags : [],
         embedding: Array.isArray(row.embedding) ? row.embedding : null,
         embedding_v2: Array.isArray(row.embedding_v2) ? row.embedding_v2 : null,
@@ -115,12 +126,15 @@ export const loadPublishedFaqVectors = async (): Promise<CachedFaqVector[]> => {
 };
 
 const FAQ_SELECT_FIELDS =
-  "id, category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, view_count, like_count";
+  "f.id, f.category_id, COALESCE(NULLIF(ARRAY(SELECT l.category_id FROM prod.faq_category_links l WHERE l.faq_id = f.id ORDER BY l.category_id), '{}'::int[]), ARRAY[f.category_id]) AS category_ids, f.question, f.answer, f.order_ind, f.is_published, f.tags, f.attachments, f.source_date, f.source_file, f.slug, f.view_count, f.like_count";
 
 const mapFaqRow = (row: Record<string, unknown>): Faq =>
   ({
     ...row,
-    tags: Array.isArray(row.tags) ? row.tags : [],
+    category_ids: Array.isArray(row["category_ids"])
+      ? row["category_ids"].map(Number)
+      : [Number(row["category_id"])],
+    tags: Array.isArray(row["tags"]) ? row["tags"] : [],
   }) as Faq;
 
 const loadDefaultInitialPageData = async (): Promise<InitialFaqPageData> => {
@@ -135,27 +149,34 @@ const loadDefaultInitialPageData = async (): Promise<InitialFaqPageData> => {
 
   inflightInitialPageLoad = (async () => {
     try {
-      const [categories, countsRes, recentRes, popularRes, tagsRes] =
+      await ensureFaqCategoryLinksTable();
+      const [categories, countsRes, totalRes, recentRes, popularRes, tagsRes] =
         await Promise.all([
           loadPublishedFaqCategories(),
           query(
-            `SELECT category_id, COUNT(*)::int AS cnt
+            `SELECT l.category_id, COUNT(DISTINCT l.faq_id)::int AS cnt
+             FROM prod.faq_category_links l
+             JOIN prod.faqs f ON f.id = l.faq_id
+             WHERE f.is_published = true
+             GROUP BY l.category_id`,
+          ),
+          query(
+            `SELECT COUNT(*)::int AS cnt
              FROM prod.faqs
-             WHERE is_published = true
-             GROUP BY category_id`,
+             WHERE is_published = true`,
           ),
           query(
             `SELECT ${FAQ_SELECT_FIELDS}
-             FROM prod.faqs
-             WHERE is_published = true
-             ORDER BY id DESC
+             FROM prod.faqs f
+             WHERE f.is_published = true
+             ORDER BY f.id DESC
              LIMIT 20`,
           ),
           query(
             `SELECT ${FAQ_SELECT_FIELDS}
-             FROM prod.faqs
-             WHERE is_published = true
-             ORDER BY (COALESCE(view_count, 0) + COALESCE(like_count, 0) * 2) DESC, id DESC
+             FROM prod.faqs f
+             WHERE f.is_published = true
+             ORDER BY (COALESCE(f.view_count, 0) + COALESCE(f.like_count, 0) * 2) DESC, f.id DESC
              LIMIT 4`,
           ),
           query(
@@ -169,15 +190,13 @@ const loadDefaultInitialPageData = async (): Promise<InitialFaqPageData> => {
         ]);
 
       const categoryCounts: Record<number, number> = {};
-      let totalCount = 0;
       for (const r of countsRes.rows as Array<{
         category_id: number;
         cnt: number;
       }>) {
-        const count = Number(r.cnt) || 0;
-        categoryCounts[Number(r.category_id)] = count;
-        totalCount += count;
+        categoryCounts[Number(r.category_id)] = Number(r.cnt) || 0;
       }
+      const totalCount = Number(totalRes.rows[0]?.cnt ?? 0);
 
       const faqs = recentRes.rows.map((r) =>
         mapFaqRow(r as Record<string, unknown>),
@@ -226,8 +245,8 @@ export const loadPublishedFaqPageData = async (
 
   const selectedRes = await query(
     `SELECT ${FAQ_SELECT_FIELDS}
-     FROM prod.faqs
-     WHERE is_published = true AND id = $1
+     FROM prod.faqs f
+     WHERE f.is_published = true AND f.id = $1
      LIMIT 1`,
     [selectedId],
   );

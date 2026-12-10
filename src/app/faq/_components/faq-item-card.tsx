@@ -27,6 +27,7 @@ import type { Faq, FaqAttachment } from "@/types";
 interface FaqItemCardProps {
   faq: Faq & { score?: number };
   categoryName?: string;
+  categoryNames?: string[];
   isExpanded: boolean;
   isLiked: boolean;
   isBookmarked: boolean;
@@ -51,6 +52,15 @@ const formatAnswerMarkdown = (raw: string): string => {
   if (!raw) return "";
   return raw
     .replace(/\r\n/g, "\n")
+    // Fix bold spans that cross newlines so Markdown renders every line bold instead of literal **
+    .replace(/\*\*([\s\S]+?)\*\*/g, (_m, inner: string) =>
+      inner.includes("\n")
+        ? inner
+            .split("\n")
+            .map((line) => (line.trim() ? `**${line.trim()}**` : ""))
+            .join("\n")
+        : `**${inner}**`,
+    )
     .replace(/([a-z0-9][.!?])(["“]?[A-Z])/g, "$1 $2")
     .replace(/([^\n])\n(?![\n\-*+>#]|\d+[.)]\s)/g, "$1\n\n")
     .replace(/\n{3,}/g, "\n\n")
@@ -90,6 +100,7 @@ const AnswerLink = ({
 export const FaqItemCard = ({
   faq,
   categoryName,
+  categoryNames,
   isExpanded,
   isLiked,
   isBookmarked,
@@ -157,11 +168,20 @@ export const FaqItemCard = ({
         >
           <div className="space-y-2 min-w-0 flex-1">
             <div className="flex flex-wrap items-center gap-2">
-              {categoryName && (
-                <Badge variant="secondary" className="text-[11px] font-medium">
-                  {categoryName}
+              {(categoryNames && categoryNames.length > 0
+                ? categoryNames
+                : categoryName
+                  ? [categoryName]
+                  : []
+              ).map((name) => (
+                <Badge
+                  key={name}
+                  variant="secondary"
+                  className="text-[11px] font-medium"
+                >
+                  {name}
                 </Badge>
-              )}
+              ))}
               {faq.source_date && (
                 <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                   <Calendar className="w-3 h-3" />

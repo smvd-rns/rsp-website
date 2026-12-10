@@ -39,6 +39,8 @@ export const FaqDialog = ({
   onSuccess,
 }: FaqDialogProps) => {
   const [selectedCatId, setSelectedCatId] = useState<string>("");
+  const [extraCategoryIds, setExtraCategoryIds] = useState<number[]>([]);
+  const [autoCategorize, setAutoCategorize] = useState(false);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [tagsInput, setTagsInput] = useState("");
@@ -53,6 +55,10 @@ export const FaqDialog = ({
   useEffect(() => {
     if (faq) {
       setSelectedCatId(String(faq.category_id));
+      setExtraCategoryIds(
+        (faq.category_ids ?? []).filter((id) => id !== faq.category_id),
+      );
+      setAutoCategorize(false);
       setQuestion(faq.question);
       setAnswer(faq.answer);
       setTagsInput(Array.isArray(faq.tags) ? faq.tags.join(", ") : "");
@@ -60,6 +66,8 @@ export const FaqDialog = ({
       setIsPublished(faq.is_published ?? true);
     } else {
       setSelectedCatId(String(categoryId || ""));
+      setExtraCategoryIds([]);
+      setAutoCategorize(false);
       setQuestion("");
       setAnswer("");
       setTagsInput("");
@@ -105,8 +113,13 @@ export const FaqDialog = ({
 
     startTransition(async () => {
       const catId = Number(selectedCatId);
+      const mergedCatIds = Array.from(
+        new Set([catId, ...extraCategoryIds].filter((id) => Number.isFinite(id) && id > 0)),
+      );
       const payload = {
         category_id: catId,
+        category_ids: mergedCatIds,
+        auto_categorize: !faq && autoCategorize,
         question,
         answer,
         is_published: isPublished,
@@ -147,7 +160,7 @@ export const FaqDialog = ({
       maxWidthClass="sm:max-w-[680px]"
     >
       <div className="grid gap-2">
-        <Label htmlFor="faq-category">Category</Label>
+        <Label htmlFor="faq-category">Primary Category</Label>
         <Select
           value={selectedCatId}
           onValueChange={setSelectedCatId}
@@ -165,6 +178,57 @@ export const FaqDialog = ({
           </SelectContent>
         </Select>
       </div>
+
+      {categories.length > 1 && (
+        <div className="grid gap-2">
+          <Label>Additional Categories (multi-category)</Label>
+          <div className="flex flex-wrap gap-1.5 rounded-md border border-border p-2.5 bg-muted/20 max-h-28 overflow-y-auto">
+            {categories
+              .filter((cat) => String(cat.id) !== selectedCatId)
+              .map((cat) => {
+                const active = extraCategoryIds.includes(cat.id);
+                return (
+                  <button
+                    key={cat.id}
+                    type="button"
+                    disabled={isPending}
+                    onClick={() =>
+                      setExtraCategoryIds((prev) =>
+                        prev.includes(cat.id)
+                          ? prev.filter((id) => id !== cat.id)
+                          : [...prev, cat.id],
+                      )
+                    }
+                    className={`px-2.5 py-1 rounded-full text-xs border transition-colors cursor-pointer ${
+                      active
+                        ? "bg-primary text-primary-foreground border-primary"
+                        : "bg-background text-foreground/80 border-border hover:bg-muted"
+                    }`}
+                  >
+                    {cat.name}
+                  </button>
+                );
+              })}
+          </div>
+        </div>
+      )}
+
+      {!faq && (
+        <div className="flex items-center space-x-2">
+          <Checkbox
+            id="faq-auto-categorize"
+            checked={autoCategorize}
+            onCheckedChange={(checked) => setAutoCategorize(Boolean(checked))}
+            disabled={isPending}
+          />
+          <Label
+            htmlFor="faq-auto-categorize"
+            className="text-xs font-normal text-muted-foreground cursor-pointer"
+          >
+            Auto-assign additional categories & create new topics with AI
+          </Label>
+        </div>
+      )}
 
       <div className="grid gap-2">
         <Label htmlFor="faq-question">Question</Label>
@@ -191,7 +255,7 @@ export const FaqDialog = ({
           </Button>
         </div>
         {showPreview ? (
-          <div className="min-h-[140px] rounded-md border border-border bg-muted/30 p-3 text-sm">
+          <div className="min-h-[160px] max-h-[340px] overflow-y-auto rounded-md border border-border bg-muted/30 p-3 text-sm">
             <QueryMarkdown content={answer} />
           </div>
         ) : (
@@ -200,7 +264,8 @@ export const FaqDialog = ({
             value={answer}
             onChange={(e) => setAnswer(e.target.value)}
             placeholder="Detailed answer text (supports **bold**, lists, [links](https://...))..."
-            rows={6}
+            rows={8}
+            className="min-h-[180px] max-h-[340px] overflow-y-auto resize-y"
             disabled={isPending}
           />
         )}

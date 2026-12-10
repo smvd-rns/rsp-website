@@ -68,6 +68,7 @@ export interface FaqAttachment {
 
 export type FaqCategory = Tables<"faq_categories">;
 export type Faq = Tables<"faqs"> & {
+  category_ids?: number[] | null;
   tags?: string[] | null;
   attachments?: FaqAttachment[] | null;
   source_date?: string | null;
@@ -76,6 +77,7 @@ export type Faq = Tables<"faqs"> & {
   slug?: string | null;
   view_count?: number | null;
   like_count?: number | null;
+  auto_categorized_at?: string | null;
 };
 export type FeaturedSection = Tables<"featured_sections">;
 export type FeaturedItem = Tables<"featured_items">;

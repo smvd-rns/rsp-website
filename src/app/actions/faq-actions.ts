@@ -2,6 +2,14 @@
 
 import { verifyAdmin } from "@/lib/auth-utils";
 import { query } from "@/lib/db";
+import {
+  classifyFaqBatchWithGemini,
+  ensureFaqCategory,
+} from "@/lib/faq-auto-categorize";
+import {
+  ensureFaqCategoryLinksTable,
+  syncFaqCategoryLinks,
+} from "@/lib/faq-category-links";
 import { invalidateFaqSearchCache } from "@/lib/faq-search-cache";
 import {
   embedGeminiText,
@@ -139,6 +147,8 @@ export const reorderFaqCategories = async (
 
 export const createFaq = async (data: {
   category_id: number;
+  category_ids?: number[];
+  auto_categorize?: boolean;
   question: string;
   answer: string;
   order_ind?: number;
@@ -150,7 +160,52 @@ export const createFaq = async (data: {
 }) => {
   await verifyAdmin();
   try {
-    const tags = (data.tags ?? []).map((t) => t.trim()).filter(Boolean);
+    await ensureFaqCategoryLinksTable();
+    let tags = (data.tags ?? []).map((t) => t.trim()).filter(Boolean);
+    let primaryCategoryId = data.category_id;
+    let resolvedCategoryIds = [...(data.category_ids ?? [])];
+    let autoCategorized = false;
+
+    if (
+      (data.auto_categorize || !primaryCategoryId) &&
+      getGeminiKeys().length > 0
+    ) {
+      try {
+        const catsRes = await query(
+          `SELECT name FROM prod.faq_categories ORDER BY order_ind ASC NULLS LAST, id ASC`,
+        );
+        const existingNames = catsRes.rows.map((r) => String(r.name));
+        const [classified] = await classifyFaqBatchWithGemini(
+          [{ id: 0, question: data.question, answer: data.answer }],
+          existingNames,
+          true,
+        );
+        if (classified && classified.categories.length > 0) {
+          const ensured = await Promise.all(
+            classified.categories.map((name) => ensureFaqCategory(name)),
+          );
+          const aiIds = ensured.map((c) => c.id);
+          resolvedCategoryIds = Array.from(
+            new Set([...resolvedCategoryIds, ...aiIds]),
+          );
+          if (!primaryCategoryId) {
+            primaryCategoryId = aiIds[0];
+          }
+          if (tags.length === 0 && classified.tags.length > 0) {
+            tags = classified.tags;
+          }
+          autoCategorized = true;
+        }
+      } catch (aiErr) {
+        console.warn("[createFaq] Auto-categorize skipped:", aiErr);
+      }
+    }
+
+    if (!primaryCategoryId) {
+      const fallback = await ensureFaqCategory("General Q&A");
+      primaryCategoryId = fallback.id;
+    }
+
     const attachments = data.attachments ?? [];
     const slug = slugify(data.question);
     const { embedding, embedding_v2 } = await buildFaqEmbeddings(
@@ -159,12 +214,13 @@ export const createFaq = async (data: {
       tags,
     );
 
-    await query(
+    const inserted = await query(
       `INSERT INTO prod.faqs
-         (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12)`,
+         (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2, auto_categorized_at)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12, $13)
+       RETURNING id`,
       [
-        data.category_id,
+        primaryCategoryId,
         data.question,
         data.answer,
         data.order_ind ?? 0,
@@ -176,8 +232,13 @@ export const createFaq = async (data: {
         slug || null,
         embedding,
         embedding_v2,
+        autoCategorized ? new Date().toISOString() : null,
       ],
     );
+    const newId = Number(inserted.rows[0]?.id);
+    if (Number.isFinite(newId) && newId > 0) {
+      await syncFaqCategoryLinks(newId, primaryCategoryId, resolvedCategoryIds);
+    }
     invalidateFaqSearchCache();
     return { success: true };
   } catch (error) {
@@ -191,6 +252,7 @@ export const updateFaq = async (
   id: number,
   data: {
     category_id: number;
+    category_ids?: number[];
     question: string;
     answer: string;
     order_ind?: number;
@@ -203,6 +265,7 @@ export const updateFaq = async (
 ) => {
   await verifyAdmin();
   try {
+    await ensureFaqCategoryLinksTable();
     const tags = (data.tags ?? []).map((t) => t.trim()).filter(Boolean);
     const attachments = data.attachments ?? [];
     const slug = slugify(data.question);
@@ -244,6 +307,7 @@ export const updateFaq = async (
         id,
       ],
     );
+    await syncFaqCategoryLinks(id, data.category_id, data.category_ids);
     invalidateFaqSearchCache();
     return { success: true };
   } catch (error) {
@@ -301,6 +365,173 @@ export const bulkPublishFaqs = async (ids: number[], isPublished: boolean) => {
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
     console.error("Error bulk updating FAQs:", msg);
+    return { success: false, error: msg };
+  }
+};
+
+export const autoCategorizeExistingFaqs = async (options?: {
+  batchSize?: number;
+  onlyUncategorized?: boolean;
+  allowNewCategories?: boolean;
+  offset?: number;
+  categoryId?: number;
+}) => {
+  await verifyAdmin();
+  if (getGeminiKeys().length === 0) {
+    return {
+      success: false,
+      error: "No GEMINI_API_KEYS or GEMINI_API_KEY configured",
+    };
+  }
+
+  try {
+    await ensureFaqCategoryLinksTable();
+
+    const batchSize = Math.min(40, Math.max(1, options?.batchSize ?? 35));
+    const onlyUncategorized = options?.onlyUncategorized ?? true;
+    const allowNewCategories = options?.allowNewCategories ?? true;
+    const offset = Math.max(0, options?.offset ?? 0);
+    const categoryId = options?.categoryId;
+
+    const conditions: string[] = [];
+    const filterParams: unknown[] = [];
+    if (onlyUncategorized) {
+      conditions.push("f.auto_categorized_at IS NULL");
+    }
+    if (categoryId && Number.isFinite(categoryId)) {
+      filterParams.push(categoryId);
+      conditions.push(
+        `(f.category_id = $${filterParams.length} OR EXISTS (SELECT 1 FROM prod.faq_category_links l WHERE l.faq_id = f.id AND l.category_id = $${filterParams.length}))`,
+      );
+    }
+    const whereClause =
+      conditions.length > 0 ? `WHERE ${conditions.join(" AND ")}` : "";
+
+    const [totalRes, batchRes, catsRes] = await Promise.all([
+      query(
+        `SELECT COUNT(*)::int AS cnt FROM prod.faqs f ${whereClause}`,
+        filterParams,
+      ),
+      query(
+        `SELECT f.id, f.category_id, f.question, f.answer, f.tags
+         FROM prod.faqs f
+         ${whereClause}
+         ORDER BY f.id ASC
+         LIMIT $${filterParams.length + 1} OFFSET $${filterParams.length + 2}`,
+        [...filterParams, batchSize, onlyUncategorized ? 0 : offset],
+      ),
+      query(
+        `SELECT id, name FROM prod.faq_categories ORDER BY order_ind ASC NULLS LAST, id ASC`,
+      ),
+    ]);
+
+    const totalPending = Number(totalRes.rows[0]?.cnt ?? 0);
+    const batchRows = batchRes.rows as Array<{
+      id: number;
+      category_id: number;
+      question: string;
+      answer: string;
+      tags: string[] | null;
+    }>;
+
+    if (batchRows.length === 0) {
+      return {
+        success: true,
+        processed: 0,
+        remaining: 0,
+        totalPending: 0,
+        createdCategories: [] as string[],
+      };
+    }
+
+    const existingNames = catsRes.rows.map((r) => String(r.name));
+    const classifiedList = await classifyFaqBatchWithGemini(
+      batchRows.map((r) => ({
+        id: Number(r.id),
+        question: r.question,
+        answer: r.answer,
+      })),
+      existingNames,
+      allowNewCategories,
+    );
+
+    const classifiedMap = new Map(classifiedList.map((c) => [c.id, c]));
+    const categoryCache = new Map<string, { id: number; name: string }>();
+    for (const r of catsRes.rows) {
+      categoryCache.set(String(r.name).toLowerCase(), {
+        id: Number(r.id),
+        name: String(r.name),
+      });
+    }
+    const createdCategories: string[] = [];
+
+    const dbUpdates: Promise<unknown>[] = [];
+
+    for (const row of batchRows) {
+      const faqId = Number(row.id);
+      const result = classifiedMap.get(faqId);
+      const matchedIds: number[] = [];
+
+      if (result && result.categories.length > 0) {
+        for (const catName of result.categories) {
+          const key = catName.toLowerCase();
+          let resolved = categoryCache.get(key);
+          if (!resolved) {
+            const ensured = await ensureFaqCategory(catName);
+            resolved = { id: ensured.id, name: ensured.name };
+            categoryCache.set(key, resolved);
+            categoryCache.set(ensured.name.toLowerCase(), resolved);
+            if (ensured.created) {
+              createdCategories.push(ensured.name);
+            }
+          }
+          matchedIds.push(resolved.id);
+        }
+      }
+
+      const primaryCatId = matchedIds[0] || Number(row.category_id);
+      const linksToSave =
+        matchedIds.length > 0 ? matchedIds : [Number(row.category_id)];
+
+      const existingTags = Array.isArray(row.tags) ? row.tags : [];
+      const mergedTags =
+        existingTags.length > 0
+          ? existingTags
+          : (result?.tags ?? []);
+
+      dbUpdates.push(
+        (async () => {
+          await syncFaqCategoryLinks(faqId, primaryCatId, linksToSave);
+          await query(
+            `UPDATE prod.faqs
+             SET category_id = $1,
+                 tags = $2,
+                 auto_categorized_at = now(),
+                 updated_at = now()
+             WHERE id = $3`,
+            [primaryCatId, mergedTags, faqId],
+          );
+        })(),
+      );
+    }
+
+    await Promise.all(dbUpdates);
+
+    invalidateFaqSearchCache();
+    const remaining = onlyUncategorized
+      ? Math.max(0, totalPending - batchRows.length)
+      : Math.max(0, totalPending - (offset + batchRows.length));
+
+    return {
+      success: true,
+      processed: batchRows.length,
+      remaining,
+      totalPending,
+      createdCategories,
+    };
+  } catch (error) {
+    const msg = error instanceof Error ? error.message : String(error);
+    console.error("[autoCategorizeExistingFaqs] Error:", msg);
     return { success: false, error: msg };
   }
 };

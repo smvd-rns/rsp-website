@@ -14,7 +14,8 @@ ALTER TABLE prod.faqs
   ADD COLUMN IF NOT EXISTS slug text,
   ADD COLUMN IF NOT EXISTS view_count integer NOT NULL DEFAULT 0,
   ADD COLUMN IF NOT EXISTS like_count integer NOT NULL DEFAULT 0,
-  ADD COLUMN IF NOT EXISTS embedding real[];
+  ADD COLUMN IF NOT EXISTS embedding real[],
+  ADD COLUMN IF NOT EXISTS auto_categorized_at timestamptz;
 
 DO $$
 BEGIN
@@ -57,6 +58,21 @@ CREATE TABLE IF NOT EXISTS prod.faq_bookmarks (
 );
 
 CREATE INDEX IF NOT EXISTS idx_faq_bookmarks_user_id ON prod.faq_bookmarks (user_id);
+
+CREATE TABLE IF NOT EXISTS prod.faq_category_links (
+  faq_id integer NOT NULL REFERENCES prod.faqs(id) ON DELETE CASCADE,
+  category_id integer NOT NULL REFERENCES prod.faq_categories(id) ON DELETE CASCADE,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (faq_id, category_id)
+);
+
+CREATE INDEX IF NOT EXISTS idx_faq_category_links_category_id ON prod.faq_category_links (category_id);
+
+INSERT INTO prod.faq_category_links (faq_id, category_id)
+SELECT id, category_id
+FROM prod.faqs
+WHERE category_id IS NOT NULL
+ON CONFLICT DO NOTHING;
 `;
 
 try {

@@ -2,6 +2,7 @@
 
 import {
   Bookmark,
+  Calendar,
   ChevronLeft,
   ChevronRight,
   FolderOpen,
@@ -75,6 +76,8 @@ export const FaqBrowser = ({
     null,
   );
   const [selectedTag, setSelectedTag] = useState<string | null>(null);
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [savedOnly, setSavedOnly] = useState(false);
   const [sortBy, setSortBy] = useState<SortOption>("default");
   const [expandedId, setExpandedId] = useState<number | null>(
@@ -155,7 +158,12 @@ export const FaqBrowser = ({
     }
     const counts = new Map<number, number>();
     for (const faq of initialFaqs) {
-      counts.set(faq.category_id, (counts.get(faq.category_id) ?? 0) + 1);
+      const catIds = faq.category_ids?.length
+        ? faq.category_ids
+        : [faq.category_id];
+      for (const id of new Set(catIds)) {
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+      }
     }
     return counts;
   }, [initialCategoryCounts, initialFaqs]);
@@ -166,7 +174,11 @@ export const FaqBrowser = ({
     }
     const counts = new Map<string, number>();
     for (const faq of faqs) {
-      if (selectedCategoryId && faq.category_id !== selectedCategoryId) {
+      if (
+        selectedCategoryId &&
+        faq.category_id !== selectedCategoryId &&
+        !faq.category_ids?.includes(selectedCategoryId)
+      ) {
         continue;
       }
       for (const tag of faq.tags ?? []) {
@@ -185,6 +197,8 @@ export const FaqBrowser = ({
       queryText: string,
       catId: number | null,
       tagValue: string | null,
+      fromDate?: string,
+      toDate?: string,
     ) => {
       const trimmed = queryText.trim();
       if (!trimmed) {
@@ -208,6 +222,12 @@ export const FaqBrowser = ({
         }
         if (tagValue) {
           params.set("tag", tagValue);
+        }
+        if (fromDate) {
+          params.set("dateFrom", fromDate);
+        }
+        if (toDate) {
+          params.set("dateTo", toDate);
         }
         const res = await fetch(`/api/faq/search?${params.toString()}`);
         if (res.ok && res.body) {
@@ -272,8 +292,21 @@ export const FaqBrowser = ({
       setSearchMode(null);
       return;
     }
-    executeSearch(submittedQuery, selectedCategoryId, selectedTag);
-  }, [submittedQuery, selectedCategoryId, selectedTag, executeSearch]);
+    executeSearch(
+      submittedQuery,
+      selectedCategoryId,
+      selectedTag,
+      dateFrom,
+      dateTo,
+    );
+  }, [
+    submittedQuery,
+    selectedCategoryId,
+    selectedTag,
+    dateFrom,
+    dateTo,
+    executeSearch,
+  ]);
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -303,7 +336,11 @@ export const FaqBrowser = ({
       semanticResults && submittedQuery.trim()
         ? semanticResults
         : faqs.filter((faq) => {
-            if (selectedCategoryId && faq.category_id !== selectedCategoryId) {
+            if (
+              selectedCategoryId &&
+              faq.category_id !== selectedCategoryId &&
+              !faq.category_ids?.includes(selectedCategoryId)
+            ) {
               return false;
             }
             if (
@@ -357,6 +394,8 @@ export const FaqBrowser = ({
       pageSize === 20 &&
       selectedCategoryId === null &&
       selectedTag === null &&
+      !dateFrom &&
+      !dateTo &&
       !savedOnly &&
       sortBy === "default";
 
@@ -386,6 +425,12 @@ export const FaqBrowser = ({
     if (selectedTag) {
       params.set("tag", selectedTag);
     }
+    if (dateFrom) {
+      params.set("dateFrom", dateFrom);
+    }
+    if (dateTo) {
+      params.set("dateTo", dateTo);
+    }
     if (savedOnly) {
       params.set("ids", [...bookmarkedIds].join(","));
     }
@@ -413,6 +458,8 @@ export const FaqBrowser = ({
     pageSize,
     selectedCategoryId,
     selectedTag,
+    dateFrom,
+    dateTo,
     savedOnly,
     sortBy,
     bookmarkedIds,
@@ -604,10 +651,9 @@ export const FaqBrowser = ({
             size="sm"
             className="gap-1.5 shrink-0 h-8 sm:h-9 px-2.5 sm:px-3 text-xs"
           >
-            <Link href="/queries">
+            <Link href="/contact-us">
               <MessageSquarePlus className="w-3.5 h-3.5 sm:w-4 sm:h-4" />
-              <span className="hidden sm:inline">Ask a Question</span>
-              <span className="sm:hidden">Ask</span>
+              <span>Ask Query</span>
             </Link>
           </Button>
         </div>
@@ -962,6 +1008,51 @@ export const FaqBrowser = ({
             </div>
           )}
 
+          {/* Date Range Filter (compact single-row on mobile) */}
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-muted-foreground bg-card border border-border/70 rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2">
+            <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="hidden sm:inline font-medium text-foreground">
+              Date Range:
+            </span>
+            <span className="hidden sm:inline">From</span>
+            <input
+              type="date"
+              aria-label="Filter from date"
+              value={dateFrom}
+              onChange={(e) => {
+                setPage(1);
+                setDateFrom(e.target.value);
+              }}
+              className="h-7 flex-1 min-w-0 sm:flex-initial rounded-md border border-border bg-background px-1.5 sm:px-2 text-[11px] sm:text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+            <span className="shrink-0">to</span>
+            <input
+              type="date"
+              aria-label="Filter to date"
+              value={dateTo}
+              onChange={(e) => {
+                setPage(1);
+                setDateTo(e.target.value);
+              }}
+              className="h-7 flex-1 min-w-0 sm:flex-initial rounded-md border border-border bg-background px-1.5 sm:px-2 text-[11px] sm:text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+            {(dateFrom || dateTo) && (
+              <button
+                type="button"
+                aria-label="Clear dates"
+                onClick={() => {
+                  setPage(1);
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+                className="inline-flex items-center gap-1 text-[11px] sm:text-xs text-primary hover:underline cursor-pointer shrink-0 sm:ml-auto px-1"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Clear dates</span>
+              </button>
+            )}
+          </div>
+
           {/* Results List */}
           {isLoadingList ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
@@ -988,6 +1079,12 @@ export const FaqBrowser = ({
                   key={faq.id}
                   faq={faq}
                   categoryName={categoryMap.get(faq.category_id)}
+                  categoryNames={(faq.category_ids?.length
+                    ? faq.category_ids
+                    : [faq.category_id]
+                  )
+                    .map((id) => categoryMap.get(id))
+                    .filter((n): n is string => Boolean(n))}
                   isExpanded={expandedId === faq.id}
                   isLiked={likedIds.has(faq.id)}
                   isBookmarked={bookmarkedIds.has(faq.id)}
@@ -1038,6 +1135,51 @@ export const FaqBrowser = ({
               </div>
             </div>
           )}
+
+          {/* Date Range Filter (compact single-row on mobile) */}
+          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-muted-foreground bg-card border border-border/70 rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2">
+            <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
+            <span className="hidden sm:inline font-medium text-foreground">
+              Date Range:
+            </span>
+            <span className="hidden sm:inline">From</span>
+            <input
+              type="date"
+              aria-label="Filter from date"
+              value={dateFrom}
+              onChange={(e) => {
+                setPage(1);
+                setDateFrom(e.target.value);
+              }}
+              className="h-7 flex-1 min-w-0 sm:flex-initial rounded-md border border-border bg-background px-1.5 sm:px-2 text-[11px] sm:text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+            <span className="shrink-0">to</span>
+            <input
+              type="date"
+              aria-label="Filter to date"
+              value={dateTo}
+              onChange={(e) => {
+                setPage(1);
+                setDateTo(e.target.value);
+              }}
+              className="h-7 flex-1 min-w-0 sm:flex-initial rounded-md border border-border bg-background px-1.5 sm:px-2 text-[11px] sm:text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
+            />
+            {(dateFrom || dateTo) && (
+              <button
+                type="button"
+                aria-label="Clear dates"
+                onClick={() => {
+                  setPage(1);
+                  setDateFrom("");
+                  setDateTo("");
+                }}
+                className="inline-flex items-center gap-1 text-[11px] sm:text-xs text-primary hover:underline cursor-pointer shrink-0 sm:ml-auto px-1"
+              >
+                <X className="w-3.5 h-3.5" />
+                <span className="hidden sm:inline">Clear dates</span>
+              </button>
+            )}
+          </div>
         </div>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { google } from "googleapis";
-import mammoth from "mammoth";
 import { PDFParse } from "pdf-parse";
 import pg from "pg";
+import { docxToMarkdown } from "../src/lib/docx-markdown.ts";
 import {
   embedGeminiText,
   GEMINI_EXTRACT_MODEL,
@@ -152,8 +152,7 @@ const extractTextFromDriveFile = async (
       "application/vnd.openxmlformats-officedocument.wordprocessingml.document" ||
     file.name.toLowerCase().endsWith(".docx")
   ) {
-    const result = await mammoth.extractRawText({ buffer });
-    return result.value;
+    return docxToMarkdown(buffer);
   }
 
   if (

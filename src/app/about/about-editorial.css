@@ -1268,7 +1268,7 @@
   /* 1. Hero Mobile */
   .about-hero-wrap {
     min-height: auto !important;
-    padding: 70px 0 35px !important;
+    padding: 28px 0 35px !important;
     clip-path: none !important;
     background:
       linear-gradient(rgba(30, 32, 30, 0.92), rgba(30, 32, 30, 0.94)),
@@ -1357,9 +1357,14 @@
     margin: 20px 0 !important;
   }
 
-  .about-charcoal-sec::before,
+  .about-charcoal-sec::before {
+    height: 16px !important;
+    top: -15px !important;
+  }
+
   .about-charcoal-sec::after {
-    height: 15px !important;
+    height: 16px !important;
+    bottom: -15px !important;
   }
 
   .about-charcoal-grid {

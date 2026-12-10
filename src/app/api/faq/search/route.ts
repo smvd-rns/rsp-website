@@ -5,24 +5,48 @@ import { loadPublishedFaqVectors } from "@/lib/faq-search-cache";
 import { cosineSimilarity, getGeminiKeys } from "@/lib/gemini-client";
 import { checkRateLimit, getClientIp } from "@/lib/rate-limit";
 
+const toIsoDate = (val: unknown): string | null => {
+  if (!val) return null;
+  if (val instanceof Date) return val.toISOString().slice(0, 10);
+  const str = String(val).trim();
+  const match = str.match(/^\d{4}-\d{2}-\d{2}/);
+  return match ? match[0] : null;
+};
+
 const runSearch = async (
   q: string,
   categoryId: number | null,
   tag: string,
   limit: number,
   emit?: (progress: number, message: string) => void,
+  dateFrom?: string | null,
+  dateTo?: string | null,
 ) => {
   emit?.(15, "Loading knowledge base...");
   let items = await loadPublishedFaqVectors();
 
   if (categoryId && Number.isFinite(categoryId)) {
-    items = items.filter((item) => item.category_id === categoryId);
+    items = items.filter(
+      (item) =>
+        item.category_id === categoryId ||
+        Boolean(item.category_ids?.includes(categoryId)),
+    );
   }
 
   if (tag) {
     items = items.filter((item) =>
       item.tags.some((t) => t.toLowerCase() === tag),
     );
+  }
+
+  if (dateFrom || dateTo) {
+    items = items.filter((item) => {
+      const d = toIsoDate(item.source_date);
+      if (!d) return false;
+      if (dateFrom && d < dateFrom) return false;
+      if (dateTo && d > dateTo) return false;
+      return true;
+    });
   }
 
   if (!q) {
@@ -125,11 +149,25 @@ export async function GET(request: NextRequest) {
       ? Number(sp.get("category_id"))
       : null;
     const tag = (sp.get("tag") || "").trim().toLowerCase();
+    const dateFromRaw = (sp.get("dateFrom") || "").trim();
+    const dateToRaw = (sp.get("dateTo") || "").trim();
+    const dateFrom = /^\d{4}-\d{2}-\d{2}$/.test(dateFromRaw)
+      ? dateFromRaw
+      : null;
+    const dateTo = /^\d{4}-\d{2}-\d{2}$/.test(dateToRaw) ? dateToRaw : null;
     const limit = Math.min(50, Math.max(1, Number(sp.get("limit")) || 20));
     const stream = sp.get("stream") === "1";
 
     if (!stream) {
-      const result = await runSearch(q, categoryId, tag, limit);
+      const result = await runSearch(
+        q,
+        categoryId,
+        tag,
+        limit,
+        undefined,
+        dateFrom,
+        dateTo,
+      );
       return NextResponse.json(result);
     }
 
@@ -146,6 +184,8 @@ export async function GET(request: NextRequest) {
             tag,
             limit,
             (progress, message) => send({ progress, message }),
+            dateFrom,
+            dateTo,
           );
           send({
             progress: 100,
