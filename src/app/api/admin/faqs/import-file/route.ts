@@ -6,6 +6,8 @@ import { query } from "@/lib/db";
 import { invalidateFaqSearchCache } from "@/lib/faq-search-cache";
 import {
   embedGeminiText,
+  GEMINI_EMBED_MODEL,
+  GEMINI_EMBED_MODEL_V2,
   GEMINI_EXTRACT_MODEL,
   generateGeminiJson,
 } from "@/lib/gemini-client";
@@ -157,15 +159,24 @@ ${clipped}`;
             ? item.attachments
             : [];
           const slug = `${slugify(item.question)}-${Date.now().toString(36)}-${idx + 1}`;
-          const embedding = await embedGeminiText(
-            `Question: ${item.question}\nTags: ${tags.join(", ")}\nAnswer: ${item.answer}`,
-            "RETRIEVAL_DOCUMENT",
-          ).catch(() => [] as number[]);
+          const embedText = `Question: ${item.question}\nTags: ${tags.join(", ")}\nAnswer: ${item.answer}`;
+          const [embedding, embeddingV2] = await Promise.all([
+            embedGeminiText(
+              embedText,
+              "RETRIEVAL_DOCUMENT",
+              GEMINI_EMBED_MODEL,
+            ).catch(() => [] as number[]),
+            embedGeminiText(
+              embedText,
+              "RETRIEVAL_DOCUMENT",
+              GEMINI_EMBED_MODEL_V2,
+            ).catch(() => [] as number[]),
+          ]);
 
           await query(
             `INSERT INTO prod.faqs
-              (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, CURRENT_DATE, $8, $9, $10, now())`,
+              (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2, updated_at)
+             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, CURRENT_DATE, $8, $9, $10, $11, now())`,
             [
               categoryId,
               item.question.trim(),
@@ -177,6 +188,7 @@ ${clipped}`;
               file.name,
               slug,
               embedding.length > 0 ? embedding : null,
+              embeddingV2.length > 0 ? embeddingV2 : null,
             ],
           );
           totalImported++;

@@ -45,7 +45,10 @@ To request **Brahmachari** or **Aspiring Brahmachari** access on the portal, ple
 2. Complete your profile details.
 3. Select **Brahmachari** or **Aspiring Brahmachari** as your Ashram, fill in all required details (temple, authority/mentor details, and purpose), and click **Submit**.
 
-Our team will review your request and provide access within **1–2 days**. You will receive an email confirmation once approved.`,
+Our team will review your request and provide access within **1–2 days**. You will receive an email confirmation once approved.
+
+Ys
+Media Team`,
   },
   {
     id: "lost-brahmachari-access",
@@ -61,7 +64,10 @@ If your Brahmachari content is not visible or shows a 404 / restricted message, 
 2. Visit your [Profile Page](/profile) to verify your current role / ashram status.
 3. If your role was reset or not yet approved, please complete the role request form on your Profile Page and submit it again.
 
-If you are still facing an issue after checking these steps, please reply here with the exact link you are trying to open.`,
+If you are still facing an issue after checking these steps, please reply here with the exact link you are trying to open.
+
+Ys
+Media Team`,
   },
   {
     id: "brahmachari-training-access",
@@ -77,7 +83,10 @@ Once your **Brahmachari / Aspiring Brahmachari** role request is approved:
 2. Open the **Brahmachari / Training** section from the main navigation menu.
 3. If you don't see it immediately, please sign out and sign back in once to refresh your access permissions.
 
-If you haven't submitted a role request yet, please visit your [Profile Page](/profile), select your Ashram, fill in the details, and submit — our team will approve it within **1–2 days**.`,
+If you haven't submitted a role request yet, please visit your [Profile Page](/profile), select your Ashram, fill in the details, and submit — our team will approve it within **1–2 days**.
+
+Ys
+Media Team`,
   },
   {
     id: "download-ppts-materials",
@@ -93,7 +102,10 @@ To download PPTs or study materials for a discourse:
 2. Look under the **Materials / Attachments** section below the audio player.
 3. Click on the PPT or PDF file to open or download it.
 
-If a specific file is missing or not downloading, please reply with the exact lecture name and we will check it right away.`,
+If a specific file is missing or not downloading, please reply with the exact lecture name and we will check it right away.
+
+Ys
+Media Team`,
   },
   {
     id: "audio-playback-issue",
@@ -109,7 +121,10 @@ If you are experiencing audio playback or download issues, please try the follow
 2. If you are using the installed app/PWA, try signing out and signing back in, or clearing site cache and reloading.
 3. Try opening the lecture in a different browser (such as Chrome or Safari).
 
-If the issue continues, please reply with your device type (Android/iOS/Desktop) and the lecture title so we can investigate.`,
+If the issue continues, please reply with your device type (Android/iOS/Desktop) and the lecture title so we can investigate.
+
+Ys
+Media Team`,
   },
   {
     id: "general-under-review",
@@ -118,6 +133,9 @@ If the issue continues, please reply with your device type (Android/iOS/Desktop)
     preview: "Polite acknowledgement that the team is reviewing the request...",
     content: `Hare Krishna! Please accept our humble obeisances.
 
-Thank you for reaching out. We have received your query and our team is currently reviewing it. We will get back to you with an update shortly.`,
+Thank you for reaching out. We have received your query and our team is currently reviewing it. We will get back to you with an update shortly.
+
+Ys
+Media Team`,
   },
 ];

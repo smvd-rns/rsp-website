@@ -41,6 +41,7 @@ describe("src/app/api/user/edit-request/route.ts suite", () => {
     const { POST } = await import("./route");
 
     mockQuery
+      .mockResolvedValueOnce({ rows: [{ role: 2, ashram: "Student" }] }) // SELECT current user role & ashram
       .mockResolvedValueOnce({ rows: [] }) // CREATE TABLE IF NOT EXISTS
       .mockResolvedValueOnce({ rows: [] }) // SELECT existing pending
       .mockResolvedValueOnce({
@@ -78,6 +79,7 @@ describe("src/app/api/user/edit-request/route.ts suite", () => {
     const { POST } = await import("./route");
 
     mockQuery
+      .mockResolvedValueOnce({ rows: [{ role: 2, ashram: "Student" }] }) // SELECT current user role & ashram
       .mockResolvedValueOnce({ rows: [] }) // CREATE TABLE IF NOT EXISTS
       .mockResolvedValueOnce({
         rows: [{ id: "req-existing", requested_role_id: 7, ashram: "Aspiring Brahmacari" }],
@@ -109,9 +111,11 @@ describe("src/app/api/user/edit-request/route.ts suite", () => {
   it("skips creating approval request and admin email for non-Brahmacari roles like Leader", async () => {
     const { POST } = await import("./route");
 
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 42, role: 3, status: "verified" }],
-    }); // UPDATE rsp.users directly
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ role: 2, ashram: "Grihastha" }] }) // SELECT current user role & ashram
+      .mockResolvedValueOnce({
+        rows: [{ id: 42, role: 3, status: "verified" }],
+      }); // UPDATE rsp.users directly
 
     const req = new NextRequest("http://localhost:3000/api/user/edit-request", {
       method: "POST",
@@ -129,5 +133,92 @@ describe("src/app/api/user/edit-request/route.ts suite", () => {
     expect(json.success).toBe(true);
     expect(json.pendingRequest).toBeNull();
     expect(mockSendAdminEmail).not.toHaveBeenCalled();
+  });
+
+  it("skips creating approval request and admin email when user already has Aspiring Brahmacari role", async () => {
+    const { POST } = await import("./route");
+
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ role: 7, ashram: "Aspiring Brahmacari" }] }) // SELECT current user
+      .mockResolvedValueOnce({
+        rows: [{ id: 42, role: 7, status: "verified" }],
+      }); // UPDATE rsp.users directly
+
+    const req = new NextRequest("http://localhost:3000/api/user/edit-request", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Updated Name",
+        temple: "New Temple",
+        ashram: "Aspiring Brahmacari",
+        requested_role_id: 7,
+      }),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.pendingRequest).toBeNull();
+    expect(mockSendAdminEmail).not.toHaveBeenCalled();
+  });
+
+  it("skips creating approval request and admin email when user already has Brahmacari role", async () => {
+    const { POST } = await import("./route");
+
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ role: 4, ashram: "Brahmacari" }] }) // SELECT current user
+      .mockResolvedValueOnce({
+        rows: [{ id: 42, role: 4, status: "verified" }],
+      }); // UPDATE rsp.users directly
+
+    const req = new NextRequest("http://localhost:3000/api/user/edit-request", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Updated Brahmacari Name",
+        phone: "9999999999",
+        ashram: "Brahmacari",
+        requested_role_id: 4,
+      }),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.pendingRequest).toBeNull();
+    expect(mockSendAdminEmail).not.toHaveBeenCalled();
+  });
+
+  it("creates pending request and emails admins when Aspiring Brahmacari changes to Brahmacari", async () => {
+    const { POST } = await import("./route");
+
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ role: 7, ashram: "Aspiring Brahmacari" }] }) // SELECT current user
+      .mockResolvedValueOnce({ rows: [] }) // CREATE TABLE IF NOT EXISTS
+      .mockResolvedValueOnce({ rows: [] }) // SELECT existing pending
+      .mockResolvedValueOnce({
+        rows: [{ id: "req-2", user_id: "42", status: "pending", requested_role_id: 4 }],
+      }) // INSERT
+      .mockResolvedValueOnce({ rows: [{ name: "Brahmacari" }] }) // SELECT role name
+      .mockResolvedValueOnce({ rows: [{ id: 42, role: 7, status: "verified" }] }); // UPDATE rsp.users
+
+    const req = new NextRequest("http://localhost:3000/api/user/edit-request", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Devotee Das",
+        ashram: "Brahmacari",
+        requested_role_id: 4,
+      }),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.success).toBe(true);
+    expect(json.pendingRequest?.id).toBe("req-2");
+    expect(mockSendAdminEmail).toHaveBeenCalledTimes(1);
   });
 });

@@ -8,6 +8,7 @@ export const GEMINI_FALLBACK_MODELS = [
   "gemini-flash-latest",
 ];
 export const GEMINI_EMBED_MODEL = "gemini-embedding-001";
+export const GEMINI_EMBED_MODEL_V2 = "gemini-embedding-2";
 export const GEMINI_EMBED_DIMS = 768;
 
 let roundRobinIndex = 0;
@@ -117,14 +118,15 @@ interface EmbedContentResponse {
 export const embedGeminiText = async (
   text: string,
   taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_QUERY",
+  model = GEMINI_EMBED_MODEL,
 ): Promise<number[]> => {
   const trimmed = text.trim().slice(0, 8000);
   if (!trimmed) return [];
 
   const data = await fetchWithKeyRotation<EmbedContentResponse>(
-    `models/${GEMINI_EMBED_MODEL}:embedContent`,
+    `models/${model}:embedContent`,
     {
-      model: `models/${GEMINI_EMBED_MODEL}`,
+      model: `models/${model}`,
       content: { parts: [{ text: trimmed }] },
       taskType,
       outputDimensionality: GEMINI_EMBED_DIMS,
@@ -132,6 +134,28 @@ export const embedGeminiText = async (
   );
 
   return data.embedding?.values ?? [];
+};
+
+export type EmbedModelVersion = "v1" | "v2";
+
+export const embedGeminiTextWithFallback = async (
+  text: string,
+  taskType: "RETRIEVAL_DOCUMENT" | "RETRIEVAL_QUERY" = "RETRIEVAL_QUERY",
+): Promise<{ values: number[]; modelVersion: EmbedModelVersion }> => {
+  try {
+    const values = await embedGeminiText(text, taskType, GEMINI_EMBED_MODEL);
+    if (values.length > 0) {
+      return { values, modelVersion: "v1" };
+    }
+  } catch (err) {
+    console.warn(
+      "[gemini-client] v1 embed failed, trying Gemini Embedding 2:",
+      err instanceof Error ? err.message : err,
+    );
+  }
+
+  const values = await embedGeminiText(text, taskType, GEMINI_EMBED_MODEL_V2);
+  return { values, modelVersion: "v2" };
 };
 
 export const cosineSimilarity = (a: number[], b: number[]): number => {

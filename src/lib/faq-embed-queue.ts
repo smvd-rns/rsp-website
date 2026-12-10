@@ -1,21 +1,29 @@
-import { embedGeminiText } from "@/lib/gemini-client";
+import {
+  type EmbedModelVersion,
+  embedGeminiTextWithFallback,
+} from "@/lib/gemini-client";
 
 const MAX_CONCURRENT_EMBEDS = 4;
 const QUERY_EMBED_TTL_MS = 10 * 60_000;
 const MAX_CACHED_QUERY_EMBEDS = 500;
 
+export interface QueryEmbedResult {
+  vector: number[];
+  modelVersion: EmbedModelVersion;
+}
+
 interface QueueTask {
   query: string;
-  resolve: (vec: number[]) => void;
+  resolve: (res: QueryEmbedResult) => void;
   reject: (err: Error) => void;
   onProgress?: (position: number, queueLength: number) => void;
 }
 
 const queryEmbedCache = new Map<
   string,
-  { vector: number[]; expiresAt: number }
+  { result: QueryEmbedResult; expiresAt: number }
 >();
-const inflightEmbeds = new Map<string, Promise<number[]>>();
+const inflightEmbeds = new Map<string, Promise<QueryEmbedResult>>();
 const queue: QueueTask[] = [];
 let activeCount = 0;
 
@@ -34,18 +42,22 @@ const processQueue = () => {
 
     (async () => {
       try {
-        const vector = await embedGeminiText(task.query, "RETRIEVAL_QUERY");
-        if (vector.length > 0) {
+        const { values, modelVersion } = await embedGeminiTextWithFallback(
+          task.query,
+          "RETRIEVAL_QUERY",
+        );
+        const result: QueryEmbedResult = { vector: values, modelVersion };
+        if (values.length > 0) {
           if (queryEmbedCache.size >= MAX_CACHED_QUERY_EMBEDS) {
             const oldestKey = queryEmbedCache.keys().next().value;
             if (oldestKey) queryEmbedCache.delete(oldestKey);
           }
           queryEmbedCache.set(task.query.toLowerCase(), {
-            vector,
+            result,
             expiresAt: Date.now() + QUERY_EMBED_TTL_MS,
           });
         }
-        task.resolve(vector);
+        task.resolve(result);
       } catch (err) {
         task.reject(err instanceof Error ? err : new Error(String(err)));
       } finally {
@@ -59,12 +71,12 @@ const processQueue = () => {
 export const getQueuedQueryEmbedding = (
   q: string,
   onQueuePosition?: (position: number, queueLength: number) => void,
-): Promise<number[]> => {
+): Promise<QueryEmbedResult> => {
   const key = q.toLowerCase();
   const now = Date.now();
   const cached = queryEmbedCache.get(key);
   if (cached && cached.expiresAt > now) {
-    return Promise.resolve(cached.vector);
+    return Promise.resolve(cached.result);
   }
 
   const existing = inflightEmbeds.get(key);
@@ -72,7 +84,7 @@ export const getQueuedQueryEmbedding = (
     return existing;
   }
 
-  const promise = new Promise<number[]>((resolve, reject) => {
+  const promise = new Promise<QueryEmbedResult>((resolve, reject) => {
     queue.push({
       query: q,
       resolve,

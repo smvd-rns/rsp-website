@@ -63,4 +63,27 @@ describe("email-service", () => {
     expect(res.sent).toBe(false);
     expect(mockResendSend).not.toHaveBeenCalled();
   });
+
+  it("strips trailing markdown hard-break backslashes from query reply emails", async () => {
+    const { sendQueryReplyEmail } = await import("./email-service");
+
+    const res = await sendQueryReplyEmail({
+      recipientEmail: "devotee@example.com",
+      recipientName: "Sankarsana nitai das",
+      queryId: "12345678-abcd-efgh",
+      subject: "Not able to download PPTs",
+      replyMessage:
+        "Hare Krishna Prabhu\\\n\\\nPlease try downloading again.\\\n\\\nYs\\\nMedia Team",
+    });
+
+    expect(res).toEqual({ sent: true });
+    expect(mockResendSend).toHaveBeenCalledTimes(1);
+    const args = mockResendSend.mock.calls[0][0];
+    expect(args.html).toContain("Hare Krishna Prabhu");
+    expect(args.html).toContain("Please try downloading again.");
+    expect(args.html).toContain("Media Team");
+    expect(args.html).not.toContain("Hare Krishna Prabhu\\");
+    expect(args.html).not.toContain("Ys\\");
+    expect(args.html).not.toContain(">\\<");
+  });
 });

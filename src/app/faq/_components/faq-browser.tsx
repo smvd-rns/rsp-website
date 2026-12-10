@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { searchFaqsLocally } from "@/lib/faq-local-search";
 import { cn } from "@/lib/utils";
 import type { Faq, FaqCategory } from "@/types";
 import { FaqItemCard } from "./faq-item-card";
@@ -154,6 +155,9 @@ export const FaqBrowser = ({
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24);
   }, [faqs, selectedCategoryId]);
 
+  const faqsRef = useRef(faqs);
+  faqsRef.current = faqs;
+
   const executeSearch = useCallback(
     async (
       queryText: string,
@@ -216,9 +220,23 @@ export const FaqBrowser = ({
               }
             }
           }
+        } else {
+          const localResults = searchFaqsLocally(faqsRef.current, trimmed, {
+            categoryId: catId,
+            tag: tagValue,
+            limit: 50,
+          });
+          setSemanticResults(localResults);
+          setSearchMode("lexical");
         }
       } catch {
-        // Non-blocking
+        const localResults = searchFaqsLocally(faqsRef.current, trimmed, {
+          categoryId: catId,
+          tag: tagValue,
+          limit: 50,
+        });
+        setSemanticResults(localResults);
+        setSearchMode("lexical");
       } finally {
         setIsSearching(false);
       }

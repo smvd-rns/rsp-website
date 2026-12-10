@@ -675,7 +675,8 @@ const markdownToEmailHtml = (markdown: string): string => {
   };
 
   for (const rawLine of lines) {
-    const trimmed = rawLine.trim();
+    // Tiptap-markdown serializes hard line breaks (<br>) as a trailing "\"
+    const trimmed = rawLine.replace(/\\$/, "").trim();
     if (!trimmed) {
       flushList();
       continue;

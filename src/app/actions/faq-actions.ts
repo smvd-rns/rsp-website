@@ -3,7 +3,12 @@
 import { verifyAdmin } from "@/lib/auth-utils";
 import { query } from "@/lib/db";
 import { invalidateFaqSearchCache } from "@/lib/faq-search-cache";
-import { embedGeminiText, getGeminiKeys } from "@/lib/gemini-client";
+import {
+  embedGeminiText,
+  GEMINI_EMBED_MODEL,
+  GEMINI_EMBED_MODEL_V2,
+  getGeminiKeys,
+} from "@/lib/gemini-client";
 import type { FaqAttachment } from "@/types";
 
 const slugify = (text: string): string =>
@@ -14,20 +19,33 @@ const slugify = (text: string): string =>
     .replace(/\s+/g, "-")
     .slice(0, 80);
 
-const buildFaqEmbedding = async (
+const buildFaqEmbeddings = async (
   question: string,
   answer: string,
   tags: string[] = [],
-): Promise<number[] | null> => {
-  if (getGeminiKeys().length === 0) return null;
-  try {
-    const text = `Question: ${question}\nTags: ${tags.join(", ")}\nAnswer: ${answer}`;
-    const vec = await embedGeminiText(text, "RETRIEVAL_DOCUMENT");
-    return vec.length > 0 ? vec : null;
-  } catch (err) {
-    console.warn("[faq-actions] Embedding generation skipped:", err);
-    return null;
+): Promise<{ embedding: number[] | null; embedding_v2: number[] | null }> => {
+  if (getGeminiKeys().length === 0) {
+    return { embedding: null, embedding_v2: null };
   }
+  const text = `Question: ${question}\nTags: ${tags.join(", ")}\nAnswer: ${answer}`;
+  const [v1, v2] = await Promise.all([
+    embedGeminiText(text, "RETRIEVAL_DOCUMENT", GEMINI_EMBED_MODEL).catch(
+      (err) => {
+        console.warn("[faq-actions] v1 embedding skipped:", err);
+        return [];
+      },
+    ),
+    embedGeminiText(text, "RETRIEVAL_DOCUMENT", GEMINI_EMBED_MODEL_V2).catch(
+      (err) => {
+        console.warn("[faq-actions] v2 embedding skipped:", err);
+        return [];
+      },
+    ),
+  ]);
+  return {
+    embedding: v1.length > 0 ? v1 : null,
+    embedding_v2: v2.length > 0 ? v2 : null,
+  };
 };
 
 // ------------------------------------------------------------------
@@ -46,6 +64,7 @@ export const createFaqCategory = async (data: {
        VALUES ($1, $2, $3)`,
       [data.name, data.slug, data.order_ind ?? 0],
     );
+    invalidateFaqSearchCache();
     return { success: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
@@ -70,6 +89,7 @@ export const updateFaqCategory = async (
        WHERE id = $4`,
       [data.name, data.slug, data.order_ind ?? 0, id],
     );
+    invalidateFaqSearchCache();
     return { success: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
@@ -104,6 +124,7 @@ export const reorderFaqCategories = async (
         ),
       ),
     );
+    invalidateFaqSearchCache();
     return { success: true };
   } catch (error) {
     const msg = error instanceof Error ? error.message : String(error);
@@ -132,12 +153,16 @@ export const createFaq = async (data: {
     const tags = (data.tags ?? []).map((t) => t.trim()).filter(Boolean);
     const attachments = data.attachments ?? [];
     const slug = slugify(data.question);
-    const embedding = await buildFaqEmbedding(data.question, data.answer, tags);
+    const { embedding, embedding_v2 } = await buildFaqEmbeddings(
+      data.question,
+      data.answer,
+      tags,
+    );
 
     await query(
       `INSERT INTO prod.faqs
-         (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding)
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11)`,
+         (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2)
+       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, $8, $9, $10, $11, $12)`,
       [
         data.category_id,
         data.question,
@@ -150,6 +175,7 @@ export const createFaq = async (data: {
         data.source_file || null,
         slug || null,
         embedding,
+        embedding_v2,
       ],
     );
     invalidateFaqSearchCache();
@@ -180,7 +206,11 @@ export const updateFaq = async (
     const tags = (data.tags ?? []).map((t) => t.trim()).filter(Boolean);
     const attachments = data.attachments ?? [];
     const slug = slugify(data.question);
-    const embedding = await buildFaqEmbedding(data.question, data.answer, tags);
+    const { embedding, embedding_v2 } = await buildFaqEmbeddings(
+      data.question,
+      data.answer,
+      tags,
+    );
 
     await query(
       `UPDATE prod.faqs
@@ -195,8 +225,9 @@ export const updateFaq = async (
            source_file = $9,
            slug = COALESCE(slug, $10),
            embedding = COALESCE($11, embedding),
+           embedding_v2 = COALESCE($12, embedding_v2),
            updated_at = now()
-       WHERE id = $12`,
+       WHERE id = $13`,
       [
         data.category_id,
         data.question,
@@ -209,6 +240,7 @@ export const updateFaq = async (
         data.source_file || null,
         slug || null,
         embedding,
+        embedding_v2,
         id,
       ],
     );

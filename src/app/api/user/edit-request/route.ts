@@ -46,13 +46,33 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    // 1. Only create an approval request & notify admins for Brahmacari / Aspiring Brahmacari requests
-    //    (other roles/ashrams are open to everyone and update directly without admin approval)
-    const ashramLower = (body.ashram || "").toLowerCase();
+    const isNumericId = /^\d+$/.test(String(targetUserId));
+    const currentUserRes = isNumericId
+      ? await pool.query(
+          `SELECT role, ashram FROM rsp.users WHERE id = $1 LIMIT 1`,
+          [targetUserId],
+        )
+      : await pool.query(
+          `SELECT role, ashram FROM rsp.users WHERE LOWER(email) = LOWER($1) LIMIT 1`,
+          [session?.email || targetUserId],
+        );
+    const currentUser = currentUserRes.rows[0];
+    const currentRoleId =
+      currentUser?.role != null ? Number(currentUser.role) : null;
+    const currentAshramLower = (currentUser?.ashram || "").trim().toLowerCase();
+
+    // 1. Only create an approval request & notify admins when actually requesting a
+    //    Brahmacari (4) / Aspiring Brahmacari (7) role change that the user doesn't already have.
+    //    (other roles/ashrams or profile-only edits update directly without admin approval)
+    const requestedRoleId =
+      body.requested_role_id != null ? Number(body.requested_role_id) : null;
+    const ashramLower = (body.ashram || "").trim().toLowerCase();
     const isBrahmacariRequest =
-      Number(body.requested_role_id) === 4 ||
-      Number(body.requested_role_id) === 7 ||
-      ashramLower.includes("brahmac");
+      requestedRoleId === 4 || requestedRoleId === 7
+        ? currentRoleId !== requestedRoleId
+        : requestedRoleId === null &&
+          ashramLower.includes("brahmac") &&
+          currentAshramLower !== ashramLower;
 
     let savedPendingRequest: Record<string, unknown> | null = null;
     if (isBrahmacariRequest) {
@@ -212,7 +232,6 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Update user profile details in rsp.users
-    const isNumericId = /^\d+$/.test(String(targetUserId));
     let updateRes;
     if (isNumericId) {
       updateRes = await pool.query(
