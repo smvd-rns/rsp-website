@@ -88,9 +88,13 @@ jobs:
             fi
 
             echo "Extracting pre-compiled Next.js bundle from GitHub..."
-            rm -rf .next
-            tar -xzf next-build.tar.gz
+            rm -rf .next.new .next.old || true
+            mkdir -p .next.new
+            tar -xzf next-build.tar.gz -C .next.new
             rm -f next-build.tar.gz
+            if [ -d .next ]; then mv .next .next.old; fi
+            mv .next.new/.next .next
+            rmdir .next.new || true
 
             echo "Installing production dependencies..."
             pnpm install --prod
@@ -98,5 +102,6 @@ jobs:
             echo "Reloading Next.js service under PM2..."
             pm2 reload rsp-web || pm2 start pnpm --name "rsp-web" -- start
             pm2 save
+            rm -rf .next.old || true
 
             echo "Deployment completed with near-zero droplet CPU!"
