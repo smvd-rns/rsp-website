@@ -24,28 +24,46 @@ export const FaqImportDialog = ({
   const [publishImmediately, setPublishImmediately] = useState(true);
   const [isPending, setIsPending] = useState(false);
   const [progressText, setProgressText] = useState<string | null>(null);
+  const [importDone, setImportDone] = useState(false);
   const [importProgress, setImportProgress] = useState<{
     doneFiles: number;
     totalFiles: number;
+    percent: number;
+    status: string;
     imported: number;
     skipped: number;
     logs: string[];
   } | null>(null);
 
+  const handleCloseModal = (nextOpen: boolean) => {
+    if (!nextOpen) {
+      setImportProgress(null);
+      setImportDone(false);
+    }
+    onOpenChange(nextOpen);
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (importDone) {
+      handleCloseModal(false);
+      return;
+    }
     if (files.length === 0) {
       toast.error("Please select at least one .docx or .pdf file");
       return;
     }
 
     setIsPending(true);
+    setImportDone(false);
     let totalImported = 0;
     let totalSkipped = 0;
     const allErrors: string[] = [];
     setImportProgress({
       doneFiles: 0,
       totalFiles: files.length,
+      percent: 5,
+      status: `Starting import of ${files.length} file(s)...`,
       imported: 0,
       skipped: 0,
       logs: [`Starting import of ${files.length} file(s)...`],
@@ -75,18 +93,79 @@ export const FaqImportDialog = ({
             formData.append("sourceDate", sourceDate);
           }
 
-          res = await fetch("/api/admin/faqs/import-file", {
+          res = await fetch("/api/admin/faqs/import-file?stream=1", {
             method: "POST",
             body: formData,
           });
 
-          rawText = await res.text();
           data = {};
-          if (rawText.trim()) {
-            try {
-              data = JSON.parse(rawText);
-            } catch {
-              break;
+          if (res.ok && res.body) {
+            const reader = res.body.getReader();
+            const decoder = new TextDecoder();
+            let buffer = "";
+            while (true) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              buffer += decoder.decode(value, { stream: true });
+              const lines = buffer.split("\n");
+              buffer = lines.pop() ?? "";
+              for (const line of lines) {
+                if (!line.trim()) continue;
+                const evt = JSON.parse(line) as {
+                  progress?: number;
+                  message?: string;
+                  done?: boolean;
+                  success?: boolean;
+                  importedCount?: number;
+                  skippedCount?: number;
+                  errors?: string[];
+                  error?: string;
+                };
+                if (typeof evt.progress === "number" || evt.message) {
+                  const fileWeight = 100 / files.length;
+                  const overallPct = Math.min(
+                    100,
+                    Math.round(
+                      i * fileWeight +
+                        ((evt.progress ?? 0) / 100) * fileWeight,
+                    ),
+                  );
+                  setImportProgress((prev) =>
+                    prev
+                      ? {
+                          ...prev,
+                          percent: overallPct,
+                          status: evt.message ?? prev.status,
+                          imported: totalImported + (evt.importedCount ?? 0),
+                          skipped: totalSkipped + (evt.skippedCount ?? 0),
+                          logs:
+                            evt.message &&
+                            prev.logs[prev.logs.length - 1] !== evt.message
+                              ? [...prev.logs, evt.message]
+                              : prev.logs,
+                        }
+                      : prev,
+                  );
+                }
+                if (evt.done) {
+                  data = {
+                    success: evt.success,
+                    importedCount: evt.importedCount,
+                    skippedCount: evt.skippedCount,
+                    errors: evt.errors,
+                    error: evt.error,
+                  };
+                }
+              }
+            }
+          } else {
+            rawText = await res.text();
+            if (rawText.trim()) {
+              try {
+                data = JSON.parse(rawText);
+              } catch {
+                break;
+              }
             }
           }
 
@@ -159,6 +238,8 @@ export const FaqImportDialog = ({
             ? {
                 ...prev,
                 doneFiles: i + 1,
+                percent: Math.round(((i + 1) / files.length) * 100),
+                status: `Completed ${i + 1}/${files.length} file(s)`,
                 imported: totalImported,
                 skipped: totalSkipped,
                 logs: [
@@ -186,13 +267,32 @@ export const FaqImportDialog = ({
         );
       }
 
+      setImportProgress((prev) =>
+        prev
+          ? {
+              ...prev,
+              percent: 100,
+              status:
+                allErrors.length > 0
+                  ? `Finished with ${allErrors.length} warning(s)`
+                  : "Import Complete!",
+              imported: totalImported,
+              skipped: totalSkipped,
+              logs: [
+                ...prev.logs,
+                `Summary: +${totalImported} imported${dupNote}${allErrors.length > 0 ? ` (${allErrors.length} warning(s))` : ""}.`,
+              ],
+            }
+          : prev,
+      );
       setFiles([]);
+      setImportDone(true);
       onSuccess();
-      onOpenChange(false);
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to import FAQ files",
       );
+      setImportDone(true);
     } finally {
       setIsPending(false);
       setProgressText(null);
@@ -202,12 +302,16 @@ export const FaqImportDialog = ({
   return (
     <AdminDialogShell
       open={open}
-      onOpenChange={onOpenChange}
+      onOpenChange={handleCloseModal}
       title="Import Q&A from Doc / PDF"
       description="Select one or more .docx, .pdf, .txt, or .md files. AI will automatically extract Q&As, assign categories & tags, extract links, and generate search embeddings."
       onSubmit={handleSubmit}
       submitText={
-        isPending ? (progressText ?? "Extracting & Importing...") : "Extract & Import"
+        isPending
+          ? (progressText ?? "Extracting & Importing...")
+          : importDone
+            ? "Done (Close)"
+            : "Extract & Import"
       }
       isPending={isPending}
       maxWidthClass="sm:max-w-[540px]"
@@ -222,7 +326,11 @@ export const FaqImportDialog = ({
             accept=".docx,.pdf,.txt,.md"
             multiple
             disabled={isPending}
-            onChange={(e) => setFiles(Array.from(e.target.files ?? []))}
+            onChange={(e) => {
+              setFiles(Array.from(e.target.files ?? []));
+              setImportDone(false);
+              setImportProgress(null);
+            }}
             className="cursor-pointer border-0 bg-transparent p-0 file:mr-3 file:rounded-md file:border-0 file:bg-primary/10 file:px-3 file:py-1 file:text-xs file:font-medium file:text-primary"
           />
         </div>
@@ -264,10 +372,10 @@ export const FaqImportDialog = ({
       {importProgress && (
         <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
           <div className="flex items-center justify-between text-xs font-medium">
-            <span>
-              Files: {importProgress.doneFiles}/{importProgress.totalFiles}
+            <span className="truncate pr-2">
+              {importProgress.status} ({importProgress.percent}%)
             </span>
-            <span className="text-primary tabular-nums">
+            <span className="text-primary tabular-nums shrink-0">
               +{importProgress.imported} imported
               {importProgress.skipped > 0
                 ? ` • ${importProgress.skipped} skipped`
@@ -278,7 +386,7 @@ export const FaqImportDialog = ({
             <div
               className="h-full bg-primary transition-all duration-300"
               style={{
-                width: `${Math.round((importProgress.doneFiles / Math.max(1, importProgress.totalFiles)) * 100)}%`,
+                width: `${importProgress.percent}%`,
               }}
             />
           </div>

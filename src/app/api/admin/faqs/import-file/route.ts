@@ -158,22 +158,45 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let totalImported = 0;
-    let totalSkipped = 0;
-    const errors: string[] = [];
+    const stream = request.nextUrl.searchParams.get("stream") === "1";
 
-    for (const file of files) {
-      const effectiveSourceDate =
-        explicitSourceDate || parseDateFromFilename(file.name);
-      try {
-        const rawText = await extractTextFromFile(file);
-        const clipped = rawText.trim().slice(0, 45000);
-        if (clipped.length < 30) {
-          errors.push(`${file.name}: File appears empty or unreadable.`);
-          continue;
-        }
+    const runImport = async (
+      emit?: (evt: {
+        progress: number;
+        message: string;
+        importedCount?: number;
+        skippedCount?: number;
+      }) => void,
+    ) => {
+      let totalImported = 0;
+      let totalSkipped = 0;
+      const errors: string[] = [];
 
-        const prompt = `You are structuring spiritual Q&A transcripts answered by HG Radheshyam Prabhu (ISKCON) from reading rooms or classes.
+      for (const file of files) {
+        const effectiveSourceDate =
+          explicitSourceDate || parseDateFromFilename(file.name);
+        try {
+          emit?.({
+            progress: 10,
+            message: `Reading "${file.name}"...`,
+            importedCount: totalImported,
+            skippedCount: totalSkipped,
+          });
+          const rawText = await extractTextFromFile(file);
+          const clipped = rawText.trim().slice(0, 45000);
+          if (clipped.length < 30) {
+            errors.push(`${file.name}: File appears empty or unreadable.`);
+            continue;
+          }
+
+          emit?.({
+            progress: 25,
+            message: `Extracting Q&As from "${file.name}" with Gemini AI...`,
+            importedCount: totalImported,
+            skippedCount: totalSkipped,
+          });
+
+          const prompt = `You are structuring spiritual Q&A transcripts answered by HG Radheshyam Prabhu (ISKCON) from reading rooms or classes.
 Source file: "${file.name}"
 
 Extract every distinct Question and Answer pair from the transcript below.
@@ -188,120 +211,180 @@ Rules:
 Transcript:
 ${clipped}`;
 
-        const parsed = await generateGeminiJson<{ items?: ExtractedFaqItem[] }>(
-          prompt,
-          GEMINI_EXTRACT_MODEL,
-        );
-        const items = Array.isArray(parsed.items) ? parsed.items : [];
-
-        const validItems = items
-          .map((item, idx) => ({ item, idx }))
-          .filter(
-            ({ item }) =>
-              Boolean(item.question?.trim()) && Boolean(item.answer?.trim()),
+          const parsed = await generateGeminiJson<{ items?: ExtractedFaqItem[] }>(
+            prompt,
+            GEMINI_EXTRACT_MODEL,
           );
+          const items = Array.isArray(parsed.items) ? parsed.items : [];
 
-        const CONCURRENCY = 4;
-        for (let i = 0; i < validItems.length; i += CONCURRENCY) {
-          const chunk = validItems.slice(i, i + CONCURRENCY);
-          await Promise.all(
-            chunk.map(async ({ item, idx }) => {
-              const cleanQuestion = item.question.trim();
-              const cleanAnswer = item.answer.trim();
-              const normAnswerPrefix = cleanAnswer
-                .slice(0, 240)
-                .toLowerCase()
-                .replace(/[^a-z0-9]+/g, " ")
-                .trim();
+          const validItems = items
+            .map((item, idx) => ({ item, idx }))
+            .filter(
+              ({ item }) =>
+                Boolean(item.question?.trim()) && Boolean(item.answer?.trim()),
+            );
 
-              const existingFaq = await query(
-                `SELECT id FROM prod.faqs
-                 WHERE lower(trim(question)) = lower(trim($1))
-                    OR (
-                      length($2) >= 40
-                      AND trim(regexp_replace(lower(left(answer, 240)), '[^a-z0-9]+', ' ', 'g')) = $2
-                    )
-                 LIMIT 1`,
-                [cleanQuestion, normAnswerPrefix],
-              );
-              if ((existingFaq.rowCount ?? 0) > 0) {
-                totalSkipped++;
-                return;
-              }
+          emit?.({
+            progress: 50,
+            message: `Found ${validItems.length} Q&A(s) — saving & generating embeddings...`,
+            importedCount: totalImported,
+            skippedCount: totalSkipped,
+          });
 
-              const rawCats =
-                Array.isArray(item.categories) && item.categories.length > 0
-                  ? item.categories
-                  : [item.category || "General Q&A"];
-              const ensuredCats = await Promise.all(
-                rawCats.slice(0, 3).map((c) => ensureFaqCategory(c)),
-              );
-              const categoryId =
-                ensuredCats[0]?.id ?? (await ensureCategory("General Q&A"));
-              const categoryIds = ensuredCats.map((c) => c.id);
-              const tags = Array.isArray(item.tags)
-                ? item.tags.map((t) => t.trim().toLowerCase()).filter(Boolean)
-                : [];
-              const attachments = Array.isArray(item.attachments)
-                ? item.attachments
-                : [];
-              const slug = `${slugify(cleanQuestion)}-${Date.now().toString(36)}-${idx + 1}`;
-              const embedText = `Question: ${cleanQuestion}\nTags: ${tags.join(", ")}\nAnswer: ${item.answer}`;
-              const [embedding, embeddingV2] = await Promise.all([
-                embedGeminiText(
-                  embedText,
-                  "RETRIEVAL_DOCUMENT",
-                  GEMINI_EMBED_MODEL,
-                ).catch(() => [] as number[]),
-                embedGeminiText(
-                  embedText,
-                  "RETRIEVAL_DOCUMENT",
-                  GEMINI_EMBED_MODEL_V2,
-                ).catch(() => [] as number[]),
-              ]);
+          let processedInFile = 0;
+          const CONCURRENCY = 4;
+          for (let i = 0; i < validItems.length; i += CONCURRENCY) {
+            const chunk = validItems.slice(i, i + CONCURRENCY);
+            await Promise.all(
+              chunk.map(async ({ item, idx }) => {
+                const cleanQuestion = item.question.trim();
+                const cleanAnswer = item.answer.trim();
+                const normAnswerPrefix = cleanAnswer
+                  .slice(0, 240)
+                  .toLowerCase()
+                  .replace(/[^a-z0-9]+/g, " ")
+                  .trim();
 
-              const inserted = await query(
-                `INSERT INTO prod.faqs
-                  (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2, auto_categorized_at, updated_at)
-                 VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, COALESCE($8::date, CURRENT_DATE), $9, $10, $11, $12, now(), now())
-                 RETURNING id`,
-                [
-                  categoryId,
-                  cleanQuestion,
-                  item.answer.trim(),
-                  idx,
-                  publish,
-                  tags,
-                  JSON.stringify(attachments),
-                  effectiveSourceDate,
-                  file.name,
-                  slug,
-                  embedding.length > 0 ? embedding : null,
-                  embeddingV2.length > 0 ? embeddingV2 : null,
-                ],
-              );
-              const newFaqId = Number(inserted.rows[0]?.id);
-              if (Number.isFinite(newFaqId) && newFaqId > 0) {
-                await syncFaqCategoryLinks(newFaqId, categoryId, categoryIds);
-              }
-              totalImported++;
-            }),
+                const existingFaq = await query(
+                  `SELECT id FROM prod.faqs
+                   WHERE lower(trim(question)) = lower(trim($1))
+                      OR (
+                        length($2) >= 40
+                        AND trim(regexp_replace(lower(left(answer, 240)), '[^a-z0-9]+', ' ', 'g')) = $2
+                      )
+                   LIMIT 1`,
+                  [cleanQuestion, normAnswerPrefix],
+                );
+                if ((existingFaq.rowCount ?? 0) > 0) {
+                  totalSkipped++;
+                  processedInFile++;
+                  return;
+                }
+
+                const rawCats =
+                  Array.isArray(item.categories) && item.categories.length > 0
+                    ? item.categories
+                    : [item.category || "General Q&A"];
+                const ensuredCats = await Promise.all(
+                  rawCats.slice(0, 3).map((c) => ensureFaqCategory(c)),
+                );
+                const categoryId =
+                  ensuredCats[0]?.id ?? (await ensureCategory("General Q&A"));
+                const categoryIds = ensuredCats.map((c) => c.id);
+                const tags = Array.isArray(item.tags)
+                  ? item.tags.map((t) => t.trim().toLowerCase()).filter(Boolean)
+                  : [];
+                const attachments = Array.isArray(item.attachments)
+                  ? item.attachments
+                  : [];
+                const slug = `${slugify(cleanQuestion)}-${Date.now().toString(36)}-${idx + 1}`;
+                const embedText = `Question: ${cleanQuestion}\nTags: ${tags.join(", ")}\nAnswer: ${cleanAnswer}`;
+                const [embedding, embeddingV2] = await Promise.all([
+                  embedGeminiText(
+                    embedText,
+                    "RETRIEVAL_DOCUMENT",
+                    GEMINI_EMBED_MODEL,
+                  ).catch(() => [] as number[]),
+                  embedGeminiText(
+                    embedText,
+                    "RETRIEVAL_DOCUMENT",
+                    GEMINI_EMBED_MODEL_V2,
+                  ).catch(() => [] as number[]),
+                ]);
+
+                const inserted = await query(
+                  `INSERT INTO prod.faqs
+                    (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2, auto_categorized_at, updated_at)
+                   VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, COALESCE($8::date, CURRENT_DATE), $9, $10, $11, $12, now(), now())
+                   RETURNING id`,
+                  [
+                    categoryId,
+                    cleanQuestion,
+                    cleanAnswer,
+                    idx,
+                    publish,
+                    tags,
+                    JSON.stringify(attachments),
+                    effectiveSourceDate,
+                    file.name,
+                    slug,
+                    embedding.length > 0 ? embedding : null,
+                    embeddingV2.length > 0 ? embeddingV2 : null,
+                  ],
+                );
+                const newFaqId = Number(inserted.rows[0]?.id);
+                if (Number.isFinite(newFaqId) && newFaqId > 0) {
+                  await syncFaqCategoryLinks(newFaqId, categoryId, categoryIds);
+                }
+                totalImported++;
+                processedInFile++;
+              }),
+            );
+
+            const pct =
+              validItems.length > 0
+                ? 50 + Math.round((processedInFile / validItems.length) * 45)
+                : 95;
+            emit?.({
+              progress: Math.min(95, pct),
+              message: `Processed ${processedInFile}/${validItems.length} Q&As (+${totalImported} imported, ${totalSkipped} skipped)...`,
+              importedCount: totalImported,
+              skippedCount: totalSkipped,
+            });
+          }
+        } catch (err) {
+          errors.push(
+            `${file.name}: ${err instanceof Error ? err.message : "Failed to process"}`,
           );
         }
-      } catch (err) {
-        errors.push(
-          `${file.name}: ${err instanceof Error ? err.message : "Failed to process"}`,
-        );
       }
+
+      invalidateFaqSearchCache();
+      return {
+        success: true,
+        importedCount: totalImported,
+        skippedCount: totalSkipped,
+        errors,
+      };
+    };
+
+    if (!stream) {
+      const result = await runImport();
+      return NextResponse.json(result);
     }
 
-    invalidateFaqSearchCache();
+    const encoder = new TextEncoder();
+    const readable = new ReadableStream({
+      async start(controller) {
+        const send = (payload: Record<string, unknown>) => {
+          controller.enqueue(encoder.encode(`${JSON.stringify(payload)}\n`));
+        };
+        try {
+          const result = await runImport((evt) => send(evt));
+          send({
+            progress: 100,
+            message: "Done!",
+            done: true,
+            ...result,
+          });
+        } catch (err) {
+          send({
+            done: true,
+            success: false,
+            error:
+              err instanceof Error ? err.message : "Failed to import FAQ file",
+          });
+        } finally {
+          controller.close();
+        }
+      },
+    });
 
-    return NextResponse.json({
-      success: true,
-      importedCount: totalImported,
-      skippedCount: totalSkipped,
-      errors,
+    return new Response(readable, {
+      headers: {
+        "Content-Type": "application/x-ndjson; charset=utf-8",
+        "Cache-Control": "no-cache",
+      },
     });
   } catch (error) {
     console.error("[api/admin/faqs/import-file] Error:", error);
