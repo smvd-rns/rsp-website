@@ -70,18 +70,25 @@ export async function GET(request: NextRequest) {
 
     if (dateFrom) {
       params.push(dateFrom);
-      conditions.push(`f.source_date >= $${params.length}::date`);
+      conditions.push(
+        `COALESCE(f.source_date, f.created_at::date) >= $${params.length}::date`,
+      );
     }
 
     if (dateTo) {
       params.push(dateTo);
-      conditions.push(`f.source_date <= $${params.length}::date`);
+      conditions.push(
+        `COALESCE(f.source_date, f.created_at::date) <= $${params.length}::date`,
+      );
     }
 
     const whereClause = conditions.join(" AND ");
 
     let orderBy = "f.id DESC";
-    if (sort === "most-liked") {
+    if (sort === "newest") {
+      orderBy =
+        "COALESCE(f.source_date, f.created_at::date) DESC NULLS LAST, f.id DESC";
+    } else if (sort === "most-liked") {
       orderBy = "COALESCE(f.like_count, 0) DESC, f.id DESC";
     } else if (sort === "most-viewed") {
       orderBy = "COALESCE(f.view_count, 0) DESC, f.id DESC";

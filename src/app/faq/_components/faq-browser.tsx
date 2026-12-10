@@ -1135,51 +1135,6 @@ export const FaqBrowser = ({
               </div>
             </div>
           )}
-
-          {/* Date Range Filter (compact single-row on mobile) */}
-          <div className="flex flex-nowrap sm:flex-wrap items-center gap-1.5 sm:gap-2 text-[11px] sm:text-xs text-muted-foreground bg-card border border-border/70 rounded-xl px-2.5 sm:px-3 py-1.5 sm:py-2">
-            <Calendar className="w-3.5 h-3.5 text-primary shrink-0" />
-            <span className="hidden sm:inline font-medium text-foreground">
-              Date Range:
-            </span>
-            <span className="hidden sm:inline">From</span>
-            <input
-              type="date"
-              aria-label="Filter from date"
-              value={dateFrom}
-              onChange={(e) => {
-                setPage(1);
-                setDateFrom(e.target.value);
-              }}
-              className="h-7 flex-1 min-w-0 sm:flex-initial rounded-md border border-border bg-background px-1.5 sm:px-2 text-[11px] sm:text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-            <span className="shrink-0">to</span>
-            <input
-              type="date"
-              aria-label="Filter to date"
-              value={dateTo}
-              onChange={(e) => {
-                setPage(1);
-                setDateTo(e.target.value);
-              }}
-              className="h-7 flex-1 min-w-0 sm:flex-initial rounded-md border border-border bg-background px-1.5 sm:px-2 text-[11px] sm:text-xs text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
-            />
-            {(dateFrom || dateTo) && (
-              <button
-                type="button"
-                aria-label="Clear dates"
-                onClick={() => {
-                  setPage(1);
-                  setDateFrom("");
-                  setDateTo("");
-                }}
-                className="inline-flex items-center gap-1 text-[11px] sm:text-xs text-primary hover:underline cursor-pointer shrink-0 sm:ml-auto px-1"
-              >
-                <X className="w-3.5 h-3.5" />
-                <span className="hidden sm:inline">Clear dates</span>
-              </button>
-            )}
-          </div>
         </div>
       </div>
     </div>
