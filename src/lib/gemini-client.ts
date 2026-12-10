@@ -11,7 +11,13 @@ export const GEMINI_EMBED_MODEL = "gemini-embedding-001";
 export const GEMINI_EMBED_MODEL_V2 = "gemini-embedding-2";
 export const GEMINI_EMBED_DIMS = 768;
 
+const RATE_LIMIT_COOLDOWN_MS = 10 * 60_000; // 10 minutes
 let roundRobinIndex = 0;
+const keyCooldowns = new Map<string, number>();
+
+export const clearGeminiKeyCooldowns = () => {
+  keyCooldowns.clear();
+};
 
 export const getGeminiKeys = (): string[] => {
   const multi = process.env.GEMINI_API_KEYS || "";
@@ -31,12 +37,22 @@ const fetchWithKeyRotation = async <T>(
     throw new Error("No GEMINI_API_KEYS or GEMINI_API_KEY configured");
   }
 
+  const now = Date.now();
   const start = roundRobinIndex % keys.length;
   roundRobinIndex = (roundRobinIndex + 1) % keys.length;
 
   let lastError: Error | null = null;
+  let triedAny = false;
+
   for (let attempt = 0; attempt < keys.length; attempt++) {
     const key = keys[(start + attempt) % keys.length];
+    const cooldownKey = `${path}:${key}`;
+    const cooldownUntil = keyCooldowns.get(cooldownKey) ?? 0;
+    if (cooldownUntil > now) {
+      continue;
+    }
+
+    triedAny = true;
     try {
       const res = await fetch(`${GEMINI_BASE}/${path}?key=${key}`, {
         method: "POST",
@@ -46,6 +62,7 @@ const fetchWithKeyRotation = async <T>(
 
       if (res.status === 429 || res.status === 503) {
         const errText = await res.text();
+        keyCooldowns.set(cooldownKey, Date.now() + RATE_LIMIT_COOLDOWN_MS);
         lastError = new Error(
           `Gemini rate/capacity error (${res.status}): ${errText.slice(0, 200)}`,
         );
@@ -63,6 +80,10 @@ const fetchWithKeyRotation = async <T>(
     } catch (err) {
       lastError = err instanceof Error ? err : new Error(String(err));
     }
+  }
+
+  if (!triedAny) {
+    throw new Error(`All Gemini API keys are in cooldown for ${path}`);
   }
 
   throw lastError ?? new Error("All Gemini API keys failed");

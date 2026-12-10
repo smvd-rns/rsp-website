@@ -27,6 +27,10 @@ import { FaqItemCard } from "./faq-item-card";
 interface FaqBrowserProps {
   categories: FaqCategory[];
   initialFaqs: Faq[];
+  initialTotalCount?: number;
+  initialCategoryCounts?: Record<number, number>;
+  initialTopTags?: [string, number][];
+  initialPopularQuestions?: Faq[];
   initialSelectedId?: number | null;
   initialQuery?: string;
 }
@@ -53,10 +57,18 @@ const getOrCreateVoterKey = (): string => {
 export const FaqBrowser = ({
   categories,
   initialFaqs,
+  initialTotalCount,
+  initialCategoryCounts,
+  initialTopTags,
+  initialPopularQuestions,
   initialSelectedId = null,
   initialQuery = "",
 }: FaqBrowserProps) => {
   const [faqs, setFaqs] = useState<Faq[]>(initialFaqs);
+  const [browseTotalCount, setBrowseTotalCount] = useState<number>(
+    initialTotalCount ?? initialFaqs.length,
+  );
+  const [isLoadingList, setIsLoadingList] = useState(false);
   const [searchInput, setSearchInput] = useState(initialQuery);
   const [submittedQuery, setSubmittedQuery] = useState(initialQuery);
   const [selectedCategoryId, setSelectedCategoryId] = useState<number | null>(
@@ -133,15 +145,25 @@ export const FaqBrowser = ({
     [categories],
   );
 
+  const allTopicsCount = initialTotalCount ?? initialFaqs.length;
+
   const categoryCounts = useMemo(() => {
+    if (initialCategoryCounts) {
+      return new Map<number, number>(
+        Object.entries(initialCategoryCounts).map(([k, v]) => [Number(k), v]),
+      );
+    }
     const counts = new Map<number, number>();
-    for (const faq of faqs) {
+    for (const faq of initialFaqs) {
       counts.set(faq.category_id, (counts.get(faq.category_id) ?? 0) + 1);
     }
     return counts;
-  }, [faqs]);
+  }, [initialCategoryCounts, initialFaqs]);
 
   const topTags = useMemo(() => {
+    if (initialTopTags && !selectedCategoryId) {
+      return initialTopTags;
+    }
     const counts = new Map<string, number>();
     for (const faq of faqs) {
       if (selectedCategoryId && faq.category_id !== selectedCategoryId) {
@@ -153,7 +175,7 @@ export const FaqBrowser = ({
       }
     }
     return [...counts.entries()].sort((a, b) => b[1] - a[1]).slice(0, 24);
-  }, [faqs, selectedCategoryId]);
+  }, [initialTopTags, faqs, selectedCategoryId]);
 
   const faqsRef = useRef(faqs);
   faqsRef.current = faqs;
@@ -326,14 +348,98 @@ export const FaqBrowser = ({
     sortBy,
   ]);
 
-  const totalCount = displayedFaqs.length;
+  // Fetch paginated FAQs from server whenever browse filters/page/pageSize change
+  useEffect(() => {
+    if (submittedQuery.trim()) return;
+
+    const isDefaultInitialState =
+      page === 1 &&
+      pageSize === 20 &&
+      selectedCategoryId === null &&
+      selectedTag === null &&
+      !savedOnly &&
+      sortBy === "default";
+
+    if (isDefaultInitialState) {
+      setFaqs(initialFaqs);
+      setBrowseTotalCount(initialTotalCount ?? initialFaqs.length);
+      return;
+    }
+
+    if (savedOnly && bookmarkedIds.size === 0) {
+      setFaqs([]);
+      setBrowseTotalCount(0);
+      return;
+    }
+
+    const controller = new AbortController();
+    setIsLoadingList(true);
+
+    const params = new URLSearchParams({
+      page: String(page),
+      pageSize: String(pageSize),
+      sort: sortBy,
+    });
+    if (selectedCategoryId) {
+      params.set("category_id", String(selectedCategoryId));
+    }
+    if (selectedTag) {
+      params.set("tag", selectedTag);
+    }
+    if (savedOnly) {
+      params.set("ids", [...bookmarkedIds].join(","));
+    }
+
+    fetch(`/api/faq/list?${params.toString()}`, { signal: controller.signal })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { faqs?: Faq[]; totalCount?: number } | null) => {
+        if (!data) return;
+        setFaqs(data.faqs ?? []);
+        setBrowseTotalCount(data.totalCount ?? 0);
+      })
+      .catch(() => {
+        // Ignore abort errors
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) {
+          setIsLoadingList(false);
+        }
+      });
+
+    return () => controller.abort();
+  }, [
+    submittedQuery,
+    page,
+    pageSize,
+    selectedCategoryId,
+    selectedTag,
+    savedOnly,
+    sortBy,
+    bookmarkedIds,
+    initialFaqs,
+    initialTotalCount,
+  ]);
+
+  const totalCount =
+    semanticResults && submittedQuery.trim()
+      ? displayedFaqs.length
+      : browseTotalCount;
   const totalPages = Math.max(1, Math.ceil(totalCount / pageSize));
   const safePage = Math.min(page, totalPages);
   const startIdx = (safePage - 1) * pageSize;
-  const paginatedFaqs = useMemo(
-    () => displayedFaqs.slice(startIdx, startIdx + pageSize),
-    [displayedFaqs, startIdx, pageSize],
-  );
+  const paginatedFaqs = useMemo(() => {
+    if (semanticResults && submittedQuery.trim()) {
+      return displayedFaqs.slice(startIdx, startIdx + pageSize);
+    }
+    return faqs;
+  }, [
+    semanticResults,
+    submittedQuery,
+    displayedFaqs,
+    startIdx,
+    pageSize,
+    faqs,
+  ]);
 
   const recordView = useCallback(async (faqId: number) => {
     if (viewedIdsRef.current.has(faqId)) return;
@@ -451,6 +557,9 @@ export const FaqBrowser = ({
   };
 
   const popularQuestions = useMemo(() => {
+    if (initialPopularQuestions && initialPopularQuestions.length > 0) {
+      return initialPopularQuestions;
+    }
     return [...faqs]
       .sort(
         (a, b) =>
@@ -459,7 +568,7 @@ export const FaqBrowser = ({
           ((a.view_count ?? 0) + (a.like_count ?? 0) * 2),
       )
       .slice(0, 4);
-  }, [faqs]);
+  }, [initialPopularQuestions, faqs]);
 
   const handlePageChange = (nextPage: number) => {
     setPage(nextPage);
@@ -559,12 +668,23 @@ export const FaqBrowser = ({
             </div>
           </div>
         ) : submittedQuery.trim() ? (
-          <div className="flex items-center gap-2 text-xs text-muted-foreground">
-            <Sparkles className="w-3.5 h-3.5 text-primary" />
+          <div className="flex items-center gap-2 flex-wrap text-xs text-muted-foreground">
+            <Badge
+              variant="outline"
+              className={`gap-1 text-[11px] font-semibold px-2 py-0.5 ${
+                searchMode?.startsWith("hybrid")
+                  ? "bg-primary/10 text-primary border-primary/25"
+                  : "bg-muted text-muted-foreground border-border"
+              }`}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>
+                {searchMode?.startsWith("hybrid")
+                  ? "AI Search"
+                  : "Local Search"}
+              </span>
+            </Badge>
             <span>
-              {searchMode === "hybrid"
-                ? "Smart meaning + keyword match"
-                : "Keyword match"}{" "}
               for &ldquo;{submittedQuery}&rdquo; • {totalCount} matching
               question{totalCount === 1 ? "" : "s"}
             </span>
@@ -583,12 +703,11 @@ export const FaqBrowser = ({
                     setSelectedCategoryId(null);
                     setSelectedTag(null);
                     setSavedOnly(false);
+                    setFaqs((prev) =>
+                      prev.some((f) => f.id === pq.id) ? prev : [pq, ...prev],
+                    );
                     setExpandedId(pq.id);
                     recordView(pq.id);
-                    const idx = faqs.findIndex((f) => f.id === pq.id);
-                    if (idx >= 0) {
-                      setPage(Math.floor(idx / pageSize) + 1);
-                    }
                   }}
                   className="text-[11px] sm:text-xs px-2.5 py-1 rounded-full bg-background/85 hover:bg-primary/15 border border-border/70 text-foreground/85 hover:text-primary transition-colors truncate max-w-[200px] sm:max-w-[240px] shrink-0 cursor-pointer"
                   title={pq.question}
@@ -628,7 +747,7 @@ export const FaqBrowser = ({
           }}
           className="h-9 w-full rounded-lg border border-border bg-card px-2.5 text-xs font-medium text-foreground focus:outline-none focus:ring-1 focus:ring-primary"
         >
-          <option value="all">All Topics ({faqs.length})</option>
+          <option value="all">All Topics ({allTopicsCount})</option>
           <option value="saved">Saved ({bookmarkedIds.size})</option>
           {categories.map((cat) => (
             <option key={cat.id} value={String(cat.id)}>
@@ -683,7 +802,7 @@ export const FaqBrowser = ({
               >
                 <span>All Topics</span>
                 <span className="text-xs text-muted-foreground">
-                  {faqs.length}
+                  {allTopicsCount}
                 </span>
               </button>
 
@@ -844,7 +963,12 @@ export const FaqBrowser = ({
           )}
 
           {/* Results List */}
-          {totalCount === 0 ? (
+          {isLoadingList ? (
+            <div className="flex items-center justify-center gap-2 py-12 text-sm text-muted-foreground">
+              <Loader2 className="w-4 h-4 animate-spin text-primary" />
+              <span>Loading questions...</span>
+            </div>
+          ) : totalCount === 0 ? (
             <div className="text-center py-12 rounded-2xl border border-dashed border-border bg-card/50 space-y-2">
               <p className="text-base font-medium text-foreground">
                 {savedOnly

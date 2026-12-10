@@ -21,15 +21,26 @@ const FaqContent = async ({ searchParams }: FaqPageProps) => {
   const selectedId = sp.id ? Number(sp.id) : null;
   const initialQuery = sp.q ?? "";
 
-  const { categories, faqs } = await loadPublishedFaqPageData();
+  const selectedIdNum =
+    selectedId && Number.isFinite(selectedId) ? selectedId : null;
+  const {
+    categories,
+    faqs,
+    totalCount,
+    categoryCounts,
+    topTags,
+    popularQuestions,
+  } = await loadPublishedFaqPageData(selectedIdNum);
 
   return (
     <FaqBrowser
       categories={categories}
       initialFaqs={faqs}
-      initialSelectedId={
-        selectedId && Number.isFinite(selectedId) ? selectedId : null
-      }
+      initialTotalCount={totalCount}
+      initialCategoryCounts={categoryCounts}
+      initialTopTags={topTags}
+      initialPopularQuestions={popularQuestions}
+      initialSelectedId={selectedIdNum}
       initialQuery={initialQuery}
     />
   );
