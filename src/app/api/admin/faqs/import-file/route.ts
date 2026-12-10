@@ -1,5 +1,4 @@
 import { type NextRequest, NextResponse } from "next/server";
-import { PDFParse } from "pdf-parse";
 import { verifyAdmin } from "@/lib/auth-utils";
 import { query } from "@/lib/db";
 import { docxToMarkdown } from "@/lib/docx-markdown";
@@ -32,6 +31,37 @@ interface ExtractedFaqItem {
   }>;
 }
 
+const MONTHS: Record<string, string> = {
+  january: "01",
+  february: "02",
+  march: "03",
+  april: "04",
+  may: "05",
+  june: "06",
+  july: "07",
+  august: "08",
+  september: "09",
+  october: "10",
+  november: "11",
+  december: "12",
+};
+
+const parseDateFromFilename = (filename: string): string | null => {
+  const iso = filename.match(/\b(20\d{2})-(\d{2})-(\d{2})\b/);
+  if (iso) return `${iso[1]}-${iso[2]}-${iso[3]}`;
+
+  const dmy = filename.match(
+    /\b(\d{1,2})\s+(january|february|march|april|may|june|july|august|september|october|november|december)\s+(20\d{2})\b/i,
+  );
+  if (dmy) {
+    const day = dmy[1].padStart(2, "0");
+    const month = MONTHS[dmy[2].toLowerCase()];
+    const year = dmy[3];
+    if (month) return `${year}-${month}-${day}`;
+  }
+  return null;
+};
+
 const slugify = (text: string): string =>
   text
     .toLowerCase()
@@ -49,6 +79,7 @@ const extractTextFromFile = async (file: File): Promise<string> => {
   }
 
   if (name.endsWith(".pdf")) {
+    const { PDFParse } = await import("pdf-parse");
     const parser = new PDFParse({ data: buffer });
     const textResult = await parser.getText();
     await parser.destroy();
@@ -100,6 +131,10 @@ export async function POST(request: NextRequest) {
       .getAll("files")
       .filter((f): f is File => f instanceof File && f.size > 0);
     const publish = formData.get("publish") === "true";
+    const sourceDateRaw = String(formData.get("sourceDate") || "").trim();
+    const explicitSourceDate = /^\d{4}-\d{2}-\d{2}$/.test(sourceDateRaw)
+      ? sourceDateRaw
+      : null;
 
     if (files.length === 0) {
       return NextResponse.json(
@@ -124,9 +159,12 @@ export async function POST(request: NextRequest) {
     }
 
     let totalImported = 0;
+    let totalSkipped = 0;
     const errors: string[] = [];
 
     for (const file of files) {
+      const effectiveSourceDate =
+        explicitSourceDate || parseDateFromFilename(file.name);
       try {
         const rawText = await extractTextFromFile(file);
         const clipped = rawText.trim().slice(0, 45000);
@@ -156,63 +194,86 @@ ${clipped}`;
         );
         const items = Array.isArray(parsed.items) ? parsed.items : [];
 
-        for (let idx = 0; idx < items.length; idx++) {
-          const item = items[idx];
-          if (!item.question?.trim() || !item.answer?.trim()) continue;
-
-          const rawCats = Array.isArray(item.categories) && item.categories.length > 0
-            ? item.categories
-            : [item.category || "General Q&A"];
-          const ensuredCats = await Promise.all(
-            rawCats.slice(0, 3).map((c) => ensureFaqCategory(c)),
+        const validItems = items
+          .map((item, idx) => ({ item, idx }))
+          .filter(
+            ({ item }) =>
+              Boolean(item.question?.trim()) && Boolean(item.answer?.trim()),
           );
-          const categoryId = ensuredCats[0]?.id ?? (await ensureCategory("General Q&A"));
-          const categoryIds = ensuredCats.map((c) => c.id);
-          const tags = Array.isArray(item.tags)
-            ? item.tags.map((t) => t.trim().toLowerCase()).filter(Boolean)
-            : [];
-          const attachments = Array.isArray(item.attachments)
-            ? item.attachments
-            : [];
-          const slug = `${slugify(item.question)}-${Date.now().toString(36)}-${idx + 1}`;
-          const embedText = `Question: ${item.question}\nTags: ${tags.join(", ")}\nAnswer: ${item.answer}`;
-          const [embedding, embeddingV2] = await Promise.all([
-            embedGeminiText(
-              embedText,
-              "RETRIEVAL_DOCUMENT",
-              GEMINI_EMBED_MODEL,
-            ).catch(() => [] as number[]),
-            embedGeminiText(
-              embedText,
-              "RETRIEVAL_DOCUMENT",
-              GEMINI_EMBED_MODEL_V2,
-            ).catch(() => [] as number[]),
-          ]);
 
-          const inserted = await query(
-            `INSERT INTO prod.faqs
-              (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2, auto_categorized_at, updated_at)
-             VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, CURRENT_DATE, $8, $9, $10, $11, now(), now())
-             RETURNING id`,
-            [
-              categoryId,
-              item.question.trim(),
-              item.answer.trim(),
-              idx,
-              publish,
-              tags,
-              JSON.stringify(attachments),
-              file.name,
-              slug,
-              embedding.length > 0 ? embedding : null,
-              embeddingV2.length > 0 ? embeddingV2 : null,
-            ],
+        const CONCURRENCY = 4;
+        for (let i = 0; i < validItems.length; i += CONCURRENCY) {
+          const chunk = validItems.slice(i, i + CONCURRENCY);
+          await Promise.all(
+            chunk.map(async ({ item, idx }) => {
+              const cleanQuestion = item.question.trim();
+              const existingFaq = await query(
+                `SELECT id FROM prod.faqs WHERE lower(trim(question)) = lower(trim($1)) LIMIT 1`,
+                [cleanQuestion],
+              );
+              if ((existingFaq.rowCount ?? 0) > 0) {
+                totalSkipped++;
+                return;
+              }
+
+              const rawCats =
+                Array.isArray(item.categories) && item.categories.length > 0
+                  ? item.categories
+                  : [item.category || "General Q&A"];
+              const ensuredCats = await Promise.all(
+                rawCats.slice(0, 3).map((c) => ensureFaqCategory(c)),
+              );
+              const categoryId =
+                ensuredCats[0]?.id ?? (await ensureCategory("General Q&A"));
+              const categoryIds = ensuredCats.map((c) => c.id);
+              const tags = Array.isArray(item.tags)
+                ? item.tags.map((t) => t.trim().toLowerCase()).filter(Boolean)
+                : [];
+              const attachments = Array.isArray(item.attachments)
+                ? item.attachments
+                : [];
+              const slug = `${slugify(cleanQuestion)}-${Date.now().toString(36)}-${idx + 1}`;
+              const embedText = `Question: ${cleanQuestion}\nTags: ${tags.join(", ")}\nAnswer: ${item.answer}`;
+              const [embedding, embeddingV2] = await Promise.all([
+                embedGeminiText(
+                  embedText,
+                  "RETRIEVAL_DOCUMENT",
+                  GEMINI_EMBED_MODEL,
+                ).catch(() => [] as number[]),
+                embedGeminiText(
+                  embedText,
+                  "RETRIEVAL_DOCUMENT",
+                  GEMINI_EMBED_MODEL_V2,
+                ).catch(() => [] as number[]),
+              ]);
+
+              const inserted = await query(
+                `INSERT INTO prod.faqs
+                  (category_id, question, answer, order_ind, is_published, tags, attachments, source_date, source_file, slug, embedding, embedding_v2, auto_categorized_at, updated_at)
+                 VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, COALESCE($8::date, CURRENT_DATE), $9, $10, $11, $12, now(), now())
+                 RETURNING id`,
+                [
+                  categoryId,
+                  cleanQuestion,
+                  item.answer.trim(),
+                  idx,
+                  publish,
+                  tags,
+                  JSON.stringify(attachments),
+                  effectiveSourceDate,
+                  file.name,
+                  slug,
+                  embedding.length > 0 ? embedding : null,
+                  embeddingV2.length > 0 ? embeddingV2 : null,
+                ],
+              );
+              const newFaqId = Number(inserted.rows[0]?.id);
+              if (Number.isFinite(newFaqId) && newFaqId > 0) {
+                await syncFaqCategoryLinks(newFaqId, categoryId, categoryIds);
+              }
+              totalImported++;
+            }),
           );
-          const newFaqId = Number(inserted.rows[0]?.id);
-          if (Number.isFinite(newFaqId) && newFaqId > 0) {
-            await syncFaqCategoryLinks(newFaqId, categoryId, categoryIds);
-          }
-          totalImported++;
         }
       } catch (err) {
         errors.push(
@@ -226,6 +287,7 @@ ${clipped}`;
     return NextResponse.json({
       success: true,
       importedCount: totalImported,
+      skippedCount: totalSkipped,
       errors,
     });
   } catch (error) {

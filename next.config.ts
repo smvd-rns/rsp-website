@@ -4,6 +4,7 @@ const nextConfig: NextConfig = {
   devIndicators: false,
   reactCompiler: true,
   reactStrictMode: true,
+  serverExternalPackages: ["pdf-parse", "pdfjs-dist", "mammoth"],
   typescript: {
     ignoreBuildErrors: true,
   },

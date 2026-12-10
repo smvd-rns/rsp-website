@@ -44,6 +44,7 @@ export const FaqDialog = ({
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [tagsInput, setTagsInput] = useState("");
+  const [sourceDate, setSourceDate] = useState("");
   const [attachments, setAttachments] = useState<FaqAttachment[]>([]);
   const [newAttTitle, setNewAttTitle] = useState("");
   const [newAttUrl, setNewAttUrl] = useState("");
@@ -62,6 +63,9 @@ export const FaqDialog = ({
       setQuestion(faq.question);
       setAnswer(faq.answer);
       setTagsInput(Array.isArray(faq.tags) ? faq.tags.join(", ") : "");
+      setSourceDate(
+        faq.source_date ? String(faq.source_date).slice(0, 10) : "",
+      );
       setAttachments(Array.isArray(faq.attachments) ? faq.attachments : []);
       setIsPublished(faq.is_published ?? true);
     } else {
@@ -71,6 +75,7 @@ export const FaqDialog = ({
       setQuestion("");
       setAnswer("");
       setTagsInput("");
+      setSourceDate("");
       setAttachments([]);
       setIsPublished(true);
     }
@@ -125,7 +130,7 @@ export const FaqDialog = ({
         is_published: isPublished,
         tags: parsedTags,
         attachments,
-        source_date: faq?.source_date ?? null,
+        source_date: sourceDate || null,
         source_file: faq?.source_file ?? null,
       };
       const res = faq
@@ -289,6 +294,17 @@ export const FaqDialog = ({
             ))}
           </div>
         )}
+      </div>
+
+      <div className="grid gap-2">
+        <Label htmlFor="faq-source-date">Source Date (optional)</Label>
+        <Input
+          id="faq-source-date"
+          type="date"
+          value={sourceDate}
+          onChange={(e) => setSourceDate(e.target.value)}
+          disabled={isPending}
+        />
       </div>
 
       <div className="grid gap-2">

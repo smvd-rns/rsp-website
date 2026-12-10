@@ -20,8 +20,17 @@ export const FaqImportDialog = ({
   onSuccess,
 }: FaqImportDialogProps) => {
   const [files, setFiles] = useState<File[]>([]);
+  const [sourceDate, setSourceDate] = useState("");
   const [publishImmediately, setPublishImmediately] = useState(true);
   const [isPending, setIsPending] = useState(false);
+  const [progressText, setProgressText] = useState<string | null>(null);
+  const [importProgress, setImportProgress] = useState<{
+    doneFiles: number;
+    totalFiles: number;
+    imported: number;
+    skipped: number;
+    logs: string[];
+  } | null>(null);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -31,36 +40,121 @@ export const FaqImportDialog = ({
     }
 
     setIsPending(true);
+    let totalImported = 0;
+    let totalSkipped = 0;
+    const allErrors: string[] = [];
+    setImportProgress({
+      doneFiles: 0,
+      totalFiles: files.length,
+      imported: 0,
+      skipped: 0,
+      logs: [`Starting import of ${files.length} file(s)...`],
+    });
+
     try {
-      const formData = new FormData();
-      for (const file of files) {
+      for (let i = 0; i < files.length; i++) {
+        const file = files[i];
+        setProgressText(
+          `Importing ${i + 1}/${files.length}: ${file.name}...`,
+        );
+        const formData = new FormData();
         formData.append("files", file);
+        formData.append("publish", String(publishImmediately));
+        if (sourceDate) {
+          formData.append("sourceDate", sourceDate);
+        }
+
+        const res = await fetch("/api/admin/faqs/import-file", {
+          method: "POST",
+          body: formData,
+        });
+
+        const rawText = await res.text();
+        let data: {
+          success?: boolean;
+          importedCount?: number;
+          skippedCount?: number;
+          errors?: string[];
+          error?: string;
+        } = {};
+        if (rawText.trim()) {
+          try {
+            data = JSON.parse(rawText);
+          } catch {
+            allErrors.push(
+              `${file.name}: Server returned non-JSON response (HTTP ${res.status}).`,
+            );
+            setImportProgress((prev) =>
+              prev
+                ? {
+                    ...prev,
+                    doneFiles: i + 1,
+                    logs: [
+                      ...prev.logs,
+                      `[${i + 1}/${files.length}] ${file.name}: Error (HTTP ${res.status})`,
+                    ],
+                  }
+                : prev,
+            );
+            continue;
+          }
+        }
+
+        if (!res.ok || !data.success) {
+          const msg = data.error || `HTTP ${res.status} (empty response / timeout)`;
+          allErrors.push(`${file.name}: ${msg}`);
+          setImportProgress((prev) =>
+            prev
+              ? {
+                  ...prev,
+                  doneFiles: i + 1,
+                  logs: [
+                    ...prev.logs,
+                    `[${i + 1}/${files.length}] ${file.name}: Failed — ${msg}`,
+                  ],
+                }
+              : prev,
+          );
+          continue;
+        }
+
+        const fileImported = data.importedCount ?? 0;
+        const fileSkipped = data.skippedCount ?? 0;
+        totalImported += fileImported;
+        totalSkipped += fileSkipped;
+        if (data.errors?.length) {
+          allErrors.push(...data.errors);
+        }
+
+        setImportProgress((prev) =>
+          prev
+            ? {
+                ...prev,
+                doneFiles: i + 1,
+                imported: totalImported,
+                skipped: totalSkipped,
+                logs: [
+                  ...prev.logs,
+                  `[${i + 1}/${files.length}] ${file.name}: +${fileImported} imported${fileSkipped > 0 ? `, ${fileSkipped} duplicate(s) skipped` : ""}`,
+                ],
+              }
+            : prev,
+        );
       }
-      formData.append("publish", String(publishImmediately));
 
-      const res = await fetch("/api/admin/faqs/import-file", {
-        method: "POST",
-        body: formData,
-      });
-
-      const data = (await res.json()) as {
-        success?: boolean;
-        importedCount?: number;
-        errors?: string[];
-        error?: string;
-      };
-
-      if (!res.ok || !data.success) {
-        throw new Error(data.error || "Import failed");
+      if (allErrors.length > 0 && totalImported === 0 && totalSkipped === 0) {
+        throw new Error(allErrors[0]);
       }
 
-      if (data.errors && data.errors.length > 0) {
+      const dupNote =
+        totalSkipped > 0 ? `, skipped ${totalSkipped} duplicate(s)` : "";
+      if (allErrors.length > 0) {
         toast.warning(
-          `Imported ${data.importedCount ?? 0} Q&As with ${data.errors.length} file warning(s).`,
+          `Imported ${totalImported} Q&A(s)${dupNote} with ${allErrors.length} warning(s): ${allErrors[0]}`,
         );
       } else {
         toast.success(
-          `Extracted and imported ${data.importedCount ?? 0} Q&A(s) successfully!`,
+          `Imported ${totalImported} Q&A(s)${dupNote} successfully!`,
         );
       }
 
@@ -73,6 +167,7 @@ export const FaqImportDialog = ({
       );
     } finally {
       setIsPending(false);
+      setProgressText(null);
     }
   };
 
@@ -83,7 +178,9 @@ export const FaqImportDialog = ({
       title="Import Q&A from Doc / PDF"
       description="Select one or more .docx, .pdf, .txt, or .md files. AI will automatically extract Q&As, assign categories & tags, extract links, and generate search embeddings."
       onSubmit={handleSubmit}
-      submitText={isPending ? "Extracting & Importing..." : "Extract & Import"}
+      submitText={
+        isPending ? (progressText ?? "Extracting & Importing...") : "Extract & Import"
+      }
       isPending={isPending}
       maxWidthClass="sm:max-w-[540px]"
     >
@@ -110,6 +207,20 @@ export const FaqImportDialog = ({
         )}
       </div>
 
+      <div className="grid gap-1.5">
+        <Label htmlFor="faq-import-date">Source Date (optional)</Label>
+        <Input
+          id="faq-import-date"
+          type="date"
+          value={sourceDate}
+          onChange={(e) => setSourceDate(e.target.value)}
+          disabled={isPending}
+        />
+        <p className="text-[11px] text-muted-foreground">
+          Leave blank to auto-detect from filename (e.g. &ldquo;8 December 2026&rdquo;) or use today&apos;s date.
+        </p>
+      </div>
+
       <div className="flex items-center space-x-2 pt-1">
         <Checkbox
           id="faq-import-publish"
@@ -121,6 +232,35 @@ export const FaqImportDialog = ({
           Publish immediately (visible on public /faq page)
         </Label>
       </div>
+
+      {importProgress && (
+        <div className="rounded-lg border border-border bg-muted/30 p-3 space-y-2">
+          <div className="flex items-center justify-between text-xs font-medium">
+            <span>
+              Files: {importProgress.doneFiles}/{importProgress.totalFiles}
+            </span>
+            <span className="text-primary tabular-nums">
+              +{importProgress.imported} imported
+              {importProgress.skipped > 0
+                ? ` • ${importProgress.skipped} skipped`
+                : ""}
+            </span>
+          </div>
+          <div className="w-full h-1.5 rounded-full bg-muted overflow-hidden">
+            <div
+              className="h-full bg-primary transition-all duration-300"
+              style={{
+                width: `${Math.round((importProgress.doneFiles / Math.max(1, importProgress.totalFiles)) * 100)}%`,
+              }}
+            />
+          </div>
+          <div className="max-h-28 overflow-y-auto rounded bg-background/80 border border-border/60 p-2 font-mono text-[11px] space-y-0.5 text-muted-foreground">
+            {importProgress.logs.map((line, idx) => (
+              <div key={idx}>{line}</div>
+            ))}
+          </div>
+        </div>
+      )}
     </AdminDialogShell>
   );
 };
