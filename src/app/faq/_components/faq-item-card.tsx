@@ -37,6 +37,38 @@ interface FaqItemCardProps {
   onTagClick: (tag: string) => void;
 }
 
+const SHORT_MONTHS = [
+  "Jan",
+  "Feb",
+  "Mar",
+  "Apr",
+  "May",
+  "Jun",
+  "Jul",
+  "Aug",
+  "Sep",
+  "Oct",
+  "Nov",
+  "Dec",
+] as const;
+
+const formatSourceDate = (val: string | Date): string => {
+  const str = val instanceof Date ? val.toISOString() : String(val);
+  const iso = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    const year = iso[1];
+    const monthIdx = Number(iso[2]) - 1;
+    const day = iso[3];
+    const monthName = SHORT_MONTHS[monthIdx];
+    if (monthName) return `${monthName}/${day}/${year}`;
+  }
+  const d = new Date(val);
+  if (Number.isNaN(d.getTime())) return String(val);
+  const monthName = SHORT_MONTHS[d.getUTCMonth()];
+  const day = String(d.getUTCDate()).padStart(2, "0");
+  return `${monthName}/${day}/${d.getUTCFullYear()}`;
+};
+
 const attachmentIcon = (type?: FaqAttachment["type"]) => {
   switch (type) {
     case "pdf":
@@ -191,7 +223,7 @@ export const FaqItemCard = ({
               {faq.source_date && (
                 <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
                   <Calendar className="w-3 h-3" />
-                  {new Date(faq.source_date).toLocaleDateString()}
+                  {formatSourceDate(faq.source_date)}
                 </span>
               )}
               {(faq.like_count ?? 0) > 0 && (
