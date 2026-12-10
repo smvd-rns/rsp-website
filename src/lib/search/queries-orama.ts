@@ -53,6 +53,7 @@ export const searchQueriesWithOrama = async (
 
   const results = await search(db, {
     term: trimmed,
+    threshold: 0,
     tolerance: 1,
     boost: {
       subject: 2,

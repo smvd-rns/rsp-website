@@ -2,7 +2,7 @@
 
 import { Inbox, Loader2, MessageSquare, Search, X } from "lucide-react";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -31,6 +31,11 @@ import {
 } from "./query-constants";
 import { QueryDetailClient } from "./query-detail-client";
 
+// Group tickets by email first (falling back to user_id) so guest + logged-in tickets
+// from the same email (even with different names/subjects) are grouped together
+const getSenderKey = (q: UserQueryWithUser) =>
+  (q.users?.email || q.guest_email || q.user_id || "").trim().toLowerCase();
+
 interface QueriesClientProps {
   queries: UserQueryWithUser[];
   initialSelectedId?: string;
@@ -56,28 +61,32 @@ export const QueriesClient = ({
   );
   const [searchTerm, setSearchTerm] = useState("");
   const [categoryFilter, setCategoryFilter] = useState<string>("all");
+  const lastSyncedUrlIdRef = useRef<string | null>(null);
 
-  // Sync selection and tab whenever urlQueryId or queries change
+  // Sync selection and tab only when urlQueryId newly changes (e.g., deep link / notification),
+  // not when queries refresh after replying in place.
   useEffect(() => {
     if (!urlQueryId || queries.length === 0) return;
 
     const target = queries.find((q) => q.id === urlQueryId);
     if (target) {
       setSelectedQueryId(target.id);
-      // Automatically switch to closed or active tab based on query's status
-      if (target.status === "closed" || target.status === "resolved") {
-        setActiveTab("closed");
-      } else {
-        setActiveTab("active");
+      if (lastSyncedUrlIdRef.current !== urlQueryId) {
+        lastSyncedUrlIdRef.current = urlQueryId;
+        if (target.status === "closed" || target.status === "resolved") {
+          setActiveTab("closed");
+        } else {
+          setActiveTab("active");
+        }
+        setCategoryFilter((prev) =>
+          prev !== "all" && prev !== target.category ? "all" : prev,
+        );
       }
-      // If the category filter is hiding the target query, reset it
-      setCategoryFilter((prev) =>
-        prev !== "all" && prev !== target.category ? "all" : prev,
-      );
     }
   }, [urlQueryId, queries]);
 
   const handleSelectQuery = (id: string | null) => {
+    lastSyncedUrlIdRef.current = id;
     setSelectedQueryId(id);
     const params = new URLSearchParams(
       searchParams ? searchParams.toString() : "",
@@ -144,12 +153,47 @@ export const QueriesClient = ({
     };
   }, [searchTerm, oramaDb]);
 
-  // Filter queries based on tab, category, and Orama search matches
+  // Filter queries based on tab, category, and search matches
   const filteredQueries = useMemo(() => {
+    const trimmedSearch = searchTerm.trim().toLowerCase();
+    const isExactIdentifierSearch =
+      trimmedSearch.includes("@") || trimmedSearch.startsWith("#");
+    const strippedIdSearch = trimmedSearch.startsWith("#")
+      ? trimmedSearch.slice(1)
+      : trimmedSearch;
+
     return queries.filter((q) => {
-      // Orama search match
-      if (oramaMatchIds !== null && !oramaMatchIds.has(q.id)) {
-        return false;
+      if (trimmedSearch) {
+        const senderName = (q.users?.name || q.guest_name || "").toLowerCase();
+        const senderEmail = (
+          q.users?.email ||
+          q.guest_email ||
+          ""
+        ).toLowerCase();
+        const subjectLower = (q.subject || "").toLowerCase();
+        const messageLower = (q.message || "").toLowerCase();
+        const idLower = q.id.toLowerCase();
+
+        if (isExactIdentifierSearch) {
+          const matchesExact =
+            (trimmedSearch.startsWith("#") &&
+              idLower.includes(strippedIdSearch)) ||
+            senderEmail.includes(trimmedSearch) ||
+            senderName.includes(trimmedSearch) ||
+            subjectLower.includes(trimmedSearch) ||
+            messageLower.includes(trimmedSearch);
+          if (!matchesExact) return false;
+        } else {
+          const matchesSubstring =
+            idLower.includes(trimmedSearch) ||
+            senderEmail.includes(trimmedSearch) ||
+            senderName.includes(trimmedSearch) ||
+            subjectLower.includes(trimmedSearch);
+          const matchesOrama = Boolean(oramaMatchIds?.has(q.id));
+          if (!matchesSubstring && !matchesOrama) {
+            return false;
+          }
+        }
       }
 
       // Status tab match
@@ -166,7 +210,7 @@ export const QueriesClient = ({
 
       return true;
     });
-  }, [queries, oramaMatchIds, activeTab, categoryFilter]);
+  }, [queries, searchTerm, oramaMatchIds, activeTab, categoryFilter]);
 
   // Auto-select first query on desktop if none selected
   const activeQueryId =
@@ -179,6 +223,25 @@ export const QueriesClient = ({
   const activeCount = queries.filter(
     (q) => q.status === "open" || q.status === "in_progress",
   ).length;
+
+  const senderTicketsMap = useMemo(() => {
+    const map = new Map<string, UserQueryWithUser[]>();
+    for (const q of queries) {
+      const key = getSenderKey(q);
+      if (!key) continue;
+      const list = map.get(key) ?? [];
+      list.push(q);
+      map.set(key, list);
+    }
+    return map;
+  }, [queries]);
+
+  const activeSenderTickets = useMemo(() => {
+    const current = detailData?.query;
+    if (!current) return [];
+    const key = getSenderKey(current);
+    return key ? (senderTicketsMap.get(key) ?? []) : [];
+  }, [detailData?.query, senderTicketsMap]);
   const closedCount = queries.filter(
     (q) => q.status === "resolved" || q.status === "closed",
   ).length;
@@ -301,6 +364,19 @@ export const QueriesClient = ({
               const isSelected = q.id === activeQueryId;
               const sender = q.users?.name || q.guest_name || "Guest";
               const email = q.users?.email || q.guest_email || "";
+              const senderKey = getSenderKey(q);
+              const senderCount = senderKey
+                ? (senderTicketsMap.get(senderKey)?.length ?? 1)
+                : 1;
+              const shortId = q.id.slice(0, 8);
+              const exactDateTime = q.created_at
+                ? new Date(q.created_at).toLocaleString(undefined, {
+                    month: "short",
+                    day: "numeric",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })
+                : "";
 
               return (
                 <button
@@ -313,13 +389,21 @@ export const QueriesClient = ({
                       : "hover:bg-muted/40 border-l-transparent"
                   }`}
                 >
-                  {/* Top row: Category + Time */}
+                  {/* Top row: Category + Ticket ID + Time */}
                   <div className="flex items-center justify-between gap-2">
-                    <span className="text-[11px] font-bold text-primary uppercase tracking-wider bg-primary/5 px-2 py-0.5 rounded truncate">
-                      {categoryLabels[q.category as QueryCategory] ||
-                        q.category}
-                    </span>
-                    <span className="text-xxs text-muted-foreground shrink-0">
+                    <div className="flex items-center gap-1.5 min-w-0">
+                      <span className="text-[11px] font-bold text-primary uppercase tracking-wider bg-primary/5 px-2 py-0.5 rounded truncate">
+                        {categoryLabels[q.category as QueryCategory] ||
+                          q.category}
+                      </span>
+                      <span className="text-[10px] font-mono text-muted-foreground shrink-0">
+                        #{shortId}
+                      </span>
+                    </div>
+                    <span
+                      title={exactDateTime}
+                      className="text-xxs text-muted-foreground shrink-0"
+                    >
                       {formatRelativeTime(q.created_at || "")}
                     </span>
                   </div>
@@ -338,6 +422,7 @@ export const QueriesClient = ({
                   <div className="flex items-center justify-between gap-2 mt-1">
                     <span className="text-xxs text-muted-foreground truncate">
                       {sender} {email ? `• ${email}` : ""}
+                      {senderCount > 1 ? ` • ${senderCount} tickets` : ""}
                     </span>
                     <Badge
                       variant="outline"
@@ -373,6 +458,10 @@ export const QueriesClient = ({
               replies={detailData.replies}
               onBack={() => handleSelectQuery(null)}
               showBackLink={false}
+              senderTickets={activeSenderTickets}
+              onSelectTicket={(id) => {
+                handleSelectQuery(id);
+              }}
             />
           </div>
         ) : (

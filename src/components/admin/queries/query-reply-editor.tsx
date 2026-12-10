@@ -62,11 +62,19 @@ export const QueryReplyEditor = forwardRef<
       },
       insertTemplate: (markdown: string) => {
         if (!editor) return;
+        // Preserve single line breaks (e.g. "Ys\nMedia Team") as hard breaks in CommonMark
+        const formattedMarkdown = markdown
+          .replace(/\r\n/g, "\n")
+          .replace(/([^\n])\n([^\n])/g, "$1  \n$2");
         const currentText = editor.getText().trim();
         if (!currentText) {
-          editor.commands.setContent(markdown);
+          editor.commands.setContent(formattedMarkdown);
         } else {
-          editor.chain().focus().insertContent(`\n\n${markdown}`).run();
+          editor
+            .chain()
+            .focus()
+            .insertContent(`\n\n${formattedMarkdown}`)
+            .run();
         }
         editor.commands.focus("end");
         setIsEmpty(false);
@@ -96,7 +104,7 @@ export const QueryReplyEditor = forwardRef<
         attributes: {
           placeholder,
           class:
-            "min-h-[110px] max-h-[260px] overflow-y-auto p-3 text-sm focus:outline-none text-foreground leading-relaxed",
+            "min-h-[110px] max-h-[260px] overflow-y-auto p-3 text-sm focus:outline-none text-foreground leading-relaxed [&_p]:mb-2.5 [&_p:last-child]:mb-0 [&_ol]:list-decimal [&_ol]:pl-5 [&_ol]:my-2 [&_ol_li]:my-0.5 [&_ul]:list-disc [&_ul]:pl-5 [&_ul]:my-2 [&_ul_li]:my-0.5 [&_blockquote]:border-l-2 [&_blockquote]:border-border [&_blockquote]:pl-3 [&_blockquote]:italic [&_blockquote]:my-2 [&_h2]:text-base [&_h2]:font-bold [&_h2]:my-2 [&_h3]:text-sm [&_h3]:font-bold [&_h3]:my-1.5",
         },
         handleKeyDown: (_view, event) => {
           // Ctrl+Enter or Cmd+Enter to send

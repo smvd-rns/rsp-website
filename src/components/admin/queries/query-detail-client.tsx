@@ -3,6 +3,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ArrowLeft,
+  ChevronDown,
   Forward,
   Maximize2,
   MessageSquare,
@@ -72,6 +73,8 @@ interface QueryDetailClientProps {
   replies: QueryReplyWithUser[];
   onBack?: () => void;
   showBackLink?: boolean;
+  senderTickets?: UserQueryWithUser[];
+  onSelectTicket?: (id: string) => void;
 }
 
 export const QueryDetailClient = ({
@@ -79,11 +82,14 @@ export const QueryDetailClient = ({
   replies,
   onBack,
   showBackLink = true,
+  senderTickets = [],
+  onSelectTicket,
 }: QueryDetailClientProps) => {
   const queryClient = useQueryClient();
   const [attachments, setAttachments] = useState<QueryAttachment[]>([]);
   const [forwardOpen, setForwardOpen] = useState(false);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [senderTicketsOpen, setSenderTicketsOpen] = useState(false);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isPending, startTransition] = useTransition();
   const replyEditorRef = useRef<QueryReplyEditorRef>(null);
@@ -206,7 +212,12 @@ export const QueryDetailClient = ({
             </Button>
           </Link>
         ) : (
-          <div />
+          <Badge
+            variant="outline"
+            className="font-mono text-xs text-muted-foreground"
+          >
+            Ticket #{query.id.slice(0, 8)}
+          </Badge>
         )}
 
         {/* Action Buttons & Status Dropdown */}
@@ -362,7 +373,7 @@ export const QueryDetailClient = ({
                   {(query.status || "").replace("_", " ")}
                 </Badge>
               </div>
-              <CardDescription className="flex items-center gap-2 text-muted-foreground text-xs">
+              <CardDescription className="flex items-center gap-2 flex-wrap text-muted-foreground text-xs">
                 <span>
                   By {senderName} {senderEmail ? `(${senderEmail})` : ""}
                 </span>
@@ -370,6 +381,81 @@ export const QueryDetailClient = ({
                 <span>
                   Submitted {formatRelativeTime(query.created_at || "")}
                 </span>
+                {senderTickets.length > 1 && onSelectTicket && (
+                  <>
+                    <span>•</span>
+                    <Popover
+                      open={senderTicketsOpen}
+                      onOpenChange={setSenderTicketsOpen}
+                    >
+                      <PopoverTrigger asChild>
+                        <button
+                          type="button"
+                          className="inline-flex items-center gap-1 rounded-full bg-primary/10 text-primary px-2 py-0.5 font-semibold hover:bg-primary/20 transition-colors cursor-pointer"
+                        >
+                          <span>
+                            {senderTickets.length} tickets from this user
+                          </span>
+                          <ChevronDown className="h-3 w-3" />
+                        </button>
+                      </PopoverTrigger>
+                      <PopoverContent
+                        align="start"
+                        className="w-80 p-0 overflow-hidden"
+                      >
+                        <div className="px-3 py-2 bg-muted/50 border-b border-border text-xs font-semibold text-foreground">
+                          All Tickets for {senderEmail || senderName} (
+                          {senderTickets.length})
+                        </div>
+                        <div className="max-h-64 overflow-y-auto divide-y divide-border/60">
+                          {senderTickets.map((t) => {
+                            const isCurrent = t.id === query.id;
+                            const ticketSenderName =
+                              t.users?.name || t.guest_name || "Guest";
+                            return (
+                              <button
+                                key={t.id}
+                                type="button"
+                                onClick={() => {
+                                  onSelectTicket(t.id);
+                                  setSenderTicketsOpen(false);
+                                }}
+                                className={`w-full text-left px-3 py-2 flex flex-col gap-1 transition-colors cursor-pointer ${
+                                  isCurrent
+                                    ? "bg-primary/10"
+                                    : "hover:bg-muted/60"
+                                }`}
+                              >
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="text-[11px] font-mono text-muted-foreground">
+                                    #{t.id.slice(0, 8)}
+                                    {isCurrent ? " (current)" : ""}
+                                  </span>
+                                  <Badge
+                                    variant="outline"
+                                    className={`text-[10px] px-1.5 py-0 capitalize ${
+                                      statusColors[t.status as QueryStatus] ||
+                                      ""
+                                    }`}
+                                  >
+                                    {(t.status || "").replace("_", " ")}
+                                  </Badge>
+                                </div>
+                                <span className="text-xs font-semibold text-foreground line-clamp-1">
+                                  {t.subject}
+                                </span>
+                                <span className="text-[11px] text-muted-foreground truncate">
+                                  {ticketSenderName} •{" "}
+                                  {formatRelativeTime(t.created_at || "")}
+                                </span>
+                              </button>
+                            );
+                          })}
+                        </div>
+                      </PopoverContent>
+                    </Popover>
+                  </>
+                )}
               </CardDescription>
             </div>
             <Badge
