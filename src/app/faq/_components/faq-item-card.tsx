@@ -81,18 +81,24 @@ const isSafeUrl = (url: string): boolean => {
 const AnswerLink = ({
   href,
   children,
+  className,
   ...props
 }: React.AnchorHTMLAttributes<HTMLAnchorElement>) => {
   if (!href || !isSafeUrl(href)) return <span {...props}>{children}</span>;
+  const isExternal = href.startsWith("http://") || href.startsWith("https://");
   return (
     <a
+      {...props}
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className="text-primary font-medium underline underline-offset-2 hover:opacity-80"
-      {...props}
+      className={cn(
+        "inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-primary/15 text-primary border border-primary/25 font-medium underline decoration-primary/60 underline-offset-2 hover:bg-primary/25 transition-colors",
+        className,
+      )}
     >
-      {children}
+      <span>{children}</span>
+      {isExternal && <ExternalLink className="inline w-3 h-3 shrink-0 opacity-80" />}
     </a>
   );
 };
