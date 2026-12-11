@@ -15,7 +15,7 @@ const performDriveUpload = async (
   try {
     const response = await axios.put(sessionUrl, file, {
       headers: {
-        "Content-Type": file.type,
+        "Content-Type": file.type || "application/octet-stream",
       },
       onUploadProgress: (progressEvent) => {
         if (progressEvent.total && onProgress) {
@@ -69,6 +69,11 @@ export const uploadFileToDrive = async (
     if (fileId) return fileId;
     if (uniqueFileName) return uniqueFileName;
   } catch (err) {
+    // Do not burden the droplet server with large files if direct Drive upload fails
+    const MAX_SERVER_FALLBACK_BYTES = 25 * 1024 * 1024;
+    if (file.size > MAX_SERVER_FALLBACK_BYTES) {
+      throw err;
+    }
     console.warn(
       "Resumable drive upload session failed, falling back to server upload route:",
       err,

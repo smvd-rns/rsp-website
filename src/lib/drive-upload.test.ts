@@ -122,6 +122,48 @@ describe("uploadFileToDrive", () => {
       "Connection reset",
     );
   });
+
+  it("uses application/octet-stream when file.type is empty", async () => {
+    vi.spyOn(recordingActions, "getUploadSessionUrl").mockResolvedValue({
+      sessionUrl: "https://upload.example.com/session-empty-type",
+      uniqueFileName: "archive.zip",
+    });
+
+    vi.mocked(axios.put).mockResolvedValue({
+      data: { id: "drive-zip-id" },
+    });
+
+    const file = new File(["zip"], "archive.zip", { type: "" });
+    const result = await uploadFileToDrive(file);
+
+    expect(result).toBe("drive-zip-id");
+    expect(axios.put).toHaveBeenCalledWith(
+      "https://upload.example.com/session-empty-type",
+      file,
+      expect.objectContaining({
+        headers: { "Content-Type": "application/octet-stream" },
+      }),
+    );
+  });
+
+  it("does not fall back to server upload route for files larger than 25MB", async () => {
+    vi.spyOn(recordingActions, "getUploadSessionUrl").mockResolvedValue({
+      sessionUrl: "https://upload.example.com/session-large",
+      uniqueFileName: "large-material.pdf",
+    });
+
+    vi.mocked(axios.put).mockRejectedValue(new Error("Direct upload failed"));
+
+    const largeFile = new File(["x"], "large-material.pdf", {
+      type: "application/pdf",
+    });
+    Object.defineProperty(largeFile, "size", { value: 30 * 1024 * 1024 });
+
+    await expect(uploadFileToDrive(largeFile)).rejects.toThrow(
+      "Direct upload failed",
+    );
+    expect(axios.post).not.toHaveBeenCalled();
+  });
 });
 
 describe("uploadImageToDrive", () => {

@@ -157,6 +157,7 @@ const nextConfig: NextConfig = {
                 "https://*.radheshyamdas.com",
                 process.env["NEXT_PUBLIC_ASSET_PROXY"],
                 "https://*.google.com",
+                "https://*.googleapis.com",
                 "https://*.googleusercontent.com",
               ]
                 .filter(Boolean)
