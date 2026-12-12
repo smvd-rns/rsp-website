@@ -221,4 +221,35 @@ describe("src/app/api/user/edit-request/route.ts suite", () => {
     expect(json.pendingRequest?.id).toBe("req-2");
     expect(mockSendAdminEmail).toHaveBeenCalledTimes(1);
   });
+
+  it("preserves current ashram on rsp.users while Brahmacari role request is pending", async () => {
+    const { POST } = await import("./route");
+
+    mockQuery
+      .mockResolvedValueOnce({ rows: [{ role: 2, ashram: "Student" }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({
+        rows: [{ id: "req-3", user_id: "42", status: "pending", requested_role_id: 4 }],
+      })
+      .mockResolvedValueOnce({ rows: [{ name: "Brahmacari" }] })
+      .mockResolvedValueOnce({ rows: [{ id: 42, role: 2, ashram: "Student", status: "verified" }] });
+
+    const req = new NextRequest("http://localhost:3000/api/user/edit-request", {
+      method: "POST",
+      body: JSON.stringify({
+        name: "Devotee Das",
+        ashram: "Brahmacari",
+        requested_role_id: 4,
+      }),
+    });
+
+    const res = await POST(req);
+    const json = await res.json();
+
+    expect(res.status).toBe(200);
+    expect(json.data.ashram).toBe("Student");
+    const updateCall = mockQuery.mock.calls.at(-1);
+    expect(updateCall?.[1]?.[3]).toBe("Student");
+  });
 });

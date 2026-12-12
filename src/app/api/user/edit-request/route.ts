@@ -232,58 +232,39 @@ export async function POST(req: NextRequest) {
     }
 
     // 2. Update user profile details in rsp.users
-    let updateRes;
-    if (isNumericId) {
-      updateRes = await pool.query(
-        `UPDATE rsp.users SET
-          name = $1,
-          phone = $2,
-          temple = $3,
-          ashram = $4,
-          purpose = $5,
-          authorityname = $6,
-          authorityemail = $7,
-          authorityrelationship = $8
-         WHERE id = $9
-         RETURNING *`,
-        [
-          body.name.trim(),
-          body.phone || null,
-          body.temple || null,
-          body.ashram || "Visitor",
-          body.purpose || null,
-          body.authority_name || null,
-          body.authority_email || null,
-          body.authority_relationship || null,
-          targetUserId,
-        ]
-      );
-    } else {
-      updateRes = await pool.query(
-        `UPDATE rsp.users SET
-          name = $1,
-          phone = $2,
-          temple = $3,
-          ashram = $4,
-          purpose = $5,
-          authorityname = $6,
-          authorityemail = $7,
-          authorityrelationship = $8
-         WHERE LOWER(email) = LOWER($9)
-         RETURNING *`,
-        [
-          body.name.trim(),
-          body.phone || null,
-          body.temple || null,
-          body.ashram || "Visitor",
-          body.purpose || null,
-          body.authority_name || null,
-          body.authority_email || null,
-          body.authority_relationship || null,
-          session?.email || targetUserId,
-        ]
-      );
-    }
+    // Keep existing ashram while a Brahmacari / Aspiring Brahmacari role request is pending
+    // admin approval so profile display and DB role stay in sync.
+    const nextAshram = isBrahmacariRequest
+      ? currentUser?.ashram || "Visitor"
+      : body.ashram || "Visitor";
+    const updateValues = [
+      body.name.trim(),
+      body.phone || null,
+      body.temple || null,
+      nextAshram,
+      body.purpose || null,
+      body.authority_name || null,
+      body.authority_email || null,
+      body.authority_relationship || null,
+      isNumericId ? targetUserId : session?.email || targetUserId,
+    ];
+    const whereClause = isNumericId
+      ? "WHERE id = $9"
+      : "WHERE LOWER(email) = LOWER($9)";
+    const updateRes = await pool.query(
+      `UPDATE rsp.users SET
+        name = $1,
+        phone = $2,
+        temple = $3,
+        ashram = $4,
+        purpose = $5,
+        authorityname = $6,
+        authorityemail = $7,
+        authorityrelationship = $8
+       ${whereClause}
+       RETURNING *`,
+      updateValues,
+    );
 
     const updatedUser = updateRes.rows[0];
 
@@ -296,7 +277,7 @@ export async function POST(req: NextRequest) {
         name: body.name,
         phone: body.phone || null,
         temple: body.temple || null,
-        ashram: body.ashram || "Visitor",
+        ashram: updatedUser?.ashram || nextAshram,
         purpose: body.purpose || null,
         authority_name: body.authority_name || null,
         authority_email: body.authority_email || null,
