@@ -26,6 +26,10 @@ export const HeaderActions = () => {
   const isAboutActive = pathname === "/about";
   const isBooksActive = pathname?.startsWith("/books");
   const isFaqActive = pathname?.startsWith("/faq");
+  const isCoursesActive =
+    pathname?.startsWith("/courses") ||
+    pathname?.startsWith("/dashboard") ||
+    pathname?.startsWith("/certificates");
   const isContactActive = pathname === "/contact-us";
   const isCalendarActive = pathname === "/calendar";
   const isGalleryActive = pathname?.startsWith("/photo-gallery");
@@ -36,6 +40,7 @@ export const HeaderActions = () => {
     (!isAboutActive &&
       !isBooksActive &&
       !isFaqActive &&
+      !isCoursesActive &&
       !isContactActive &&
       !isCalendarActive &&
       !isGalleryActive &&
@@ -105,14 +110,18 @@ export const HeaderActions = () => {
         >
           FAQ
         </Link>
-        <a
-          href="https://courses.radheshyamdas.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="px-2.5 py-1.5 rounded-lg text-white/90 hover:text-white hover:bg-white/15 transition-colors"
+        <Link
+          href="/courses"
+          className={cn(
+            "px-2.5 py-1.5 rounded-lg transition-all",
+            isCoursesActive
+              ? "bg-white/25 text-white font-bold ring-1 ring-white/40 shadow-xs drop-shadow-xs"
+              : "text-white/90 hover:text-white hover:bg-white/15",
+          )}
+          prefetch={false}
         >
           Courses
-        </a>
+        </Link>
         <Link
           href="/calendar"
           className={cn(

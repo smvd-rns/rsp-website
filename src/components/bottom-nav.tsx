@@ -43,7 +43,7 @@ export const BottomNav = () => {
   const [moreOpen, setMoreOpen] = useState(false);
 
   // Do not show public bottom navbar on admin dashboard
-  if (pathname?.startsWith("/admin")) {
+  if (pathname?.startsWith("/admin") || pathname?.startsWith("/lms-admin")) {
     return null;
   }
 
@@ -80,6 +80,10 @@ export const BottomNav = () => {
 
   const isAboutActive = pathname === "/about";
   const isBooksActive = pathname?.startsWith("/books");
+  const isCoursesActive =
+    pathname?.startsWith("/courses") ||
+    pathname?.startsWith("/dashboard") ||
+    pathname?.startsWith("/certificates");
   const isContactActive = pathname === "/contact-us";
   const isCalendarActive = pathname === "/calendar";
   const isGalleryActive = pathname?.startsWith("/photo-gallery");
@@ -91,6 +95,7 @@ export const BottomNav = () => {
     pathname.startsWith("/library") ||
     (!isAboutActive &&
       !isBooksActive &&
+      !isCoursesActive &&
       !isContactActive &&
       !isCalendarActive &&
       !isGalleryActive &&
@@ -141,17 +146,30 @@ export const BottomNav = () => {
         </Link>
 
         {/* 2. Courses (Left 2) */}
-        <a
-          href="https://courses.radheshyamdas.com/"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] font-medium text-slate-500 hover:text-slate-800 transition-all active:scale-95"
+        <Link
+          href="/courses"
+          className={cn(
+            "flex flex-col items-center justify-center flex-1 h-full py-1 text-[10px] transition-all active:scale-95",
+            isCoursesActive
+              ? "text-[#1e3a8a] font-bold"
+              : "text-slate-500 hover:text-slate-800 font-medium",
+          )}
         >
-          <span className="flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5">
-            <GraduationCap className="w-4 h-4 stroke-[1.9]" />
+          <span
+            className={cn(
+              "flex items-center justify-center rounded-full px-2.5 py-0.5 mb-0.5 transition-all",
+              isCoursesActive && "bg-[#1e3a8a]/12",
+            )}
+          >
+            <GraduationCap
+              className={cn(
+                "w-4 h-4",
+                isCoursesActive ? "stroke-[2.5]" : "stroke-[1.9]",
+              )}
+            />
           </span>
           <span>Courses</span>
-        </a>
+        </Link>
 
         {/* 3. Books (Left 3) */}
         <Link

@@ -1,0 +1,1 @@
+ALTER TABLE lms.quizzes ALTER COLUMN course_id DROP NOT NULL;

@@ -1,0 +1,736 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@600;700&family=Caveat:wght@600;700&display=swap');
+
+
+.lms-theme {
+  --lms-primary: #1A1B4B;
+  --lms-secondary: #FF9F1C;
+  --lms-secondary-hover: #F28F00;
+  --lms-accent: #E07A5F;
+  --lms-bg: #F0F2F5;
+  --lms-text: #2A2C3E;
+  --lms-muted: #6B7280;
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  color: var(--lms-text);
+  overflow-x: hidden;
+}
+
+.lms-theme h1,
+.lms-theme h2,
+.lms-theme h3,
+.lms-theme h4 {
+  font-family: 'Outfit', sans-serif;
+  color: #1A1B4B;
+  letter-spacing: -0.01em;
+}
+
+.lms-heading-font {
+  font-family: 'Outfit', sans-serif;
+}
+
+.lms-btn-gold {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: #FF9F1C;
+  color: #1A1B4B;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 700;
+  font-size: 14px;
+  padding: 10px 20px;
+  border-radius: 9999px;
+  box-shadow: 0 4px 14px rgba(255, 159, 28, 0.28);
+  transition: transform 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  border: none;
+  cursor: pointer;
+}
+
+.lms-btn-gold:hover {
+  background-color: #F28F00;
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(255, 159, 28, 0.42);
+}
+
+.lms-btn-navy {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background-color: #1A1B4B;
+  color: #FFFFFF;
+  font-family: 'Outfit', sans-serif;
+  font-weight: 600;
+  font-size: 14px;
+  padding: 10px 18px;
+  border-radius: 10px;
+  transition: background-color 0.15s ease;
+  border: none;
+  cursor: pointer;
+}
+
+.lms-btn-navy:hover {
+  background-color: #111236;
+}
+
+.lms-card {
+  background: #FFFFFF;
+  border-radius: 16px;
+  border: 1px solid rgba(26, 27, 75, 0.06);
+  box-shadow: 0 1px 8px rgba(0, 0, 0, 0.05);
+}
+
+.responsive-table-wrapper {
+  width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+@media (max-width: 991px) {
+  .lms-sidebar {
+    transform: translateX(-100%);
+  }
+  .lms-sidebar.open {
+    transform: translateX(0);
+  }
+  .lms-main {
+    margin-left: 0 !important;
+    width: 100% !important;
+    max-width: 100vw !important;
+    overflow-x: hidden !important;
+  }
+  .lms-content {
+    padding: 12px !important;
+    max-width: 100% !important;
+    overflow-x: hidden !important;
+  }
+  .courses-edit-grid {
+    grid-template-columns: 1fr !important;
+  }
+}
+
+@media (max-width: 640px) {
+  .lms-page-header {
+    flex-direction: column;
+    align-items: flex-start !important;
+  }
+  .lms-page-header .lms-btn-gold,
+  .lms-page-header .lms-btn-navy {
+    width: 100%;
+  }
+}
+
+
+/* === EDULMS PORTED UTILITIES & ANIMATIONS === */
+/* Animations */
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(15px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes marquee {
+  0% { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+@keyframes scaleIn {
+  from { transform: scale(0.95); opacity: 0; }
+  to { transform: scale(1); opacity: 1; }
+}
+
+@keyframes pulse-glow {
+  0%, 100% { box-shadow: 0 0 15px rgba(255, 159, 28, 0.4); }
+  50% { box-shadow: 0 0 25px rgba(255, 159, 28, 0.8); }
+}
+
+/* Common Layout Utilities */
+.container {
+  width: 100%;
+  max-width: 1200px;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+.section {
+  padding: 80px 0;
+  position: relative;
+}
+
+.section-bg-primary {
+  background: linear-gradient(135deg, var(--primary) 0%, #0F1035 100%);
+  color: var(--text-light);
+}
+
+.text-center { text-align: center; }
+.text-gradient {
+  background: linear-gradient(135deg, var(--primary) 0%, var(--accent) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.text-gradient-gold {
+  background: linear-gradient(135deg, #FFE066 0%, var(--secondary) 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Glassmorphism Class */
+.glass {
+  background: rgba(255, 255, 255, 0.7);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: var(--shadow-glass);
+}
+
+.glass-dark {
+  background: rgba(26, 27, 75, 0.8);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+}
+
+/* Buttons */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 14px 28px;
+  border-radius: var(--border-radius-pill);
+  font-family: 'Outfit', sans-serif;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition-fast);
+  border: none;
+  gap: 8px;
+  text-decoration: none;
+}
+
+.btn-primary {
+  background-color: var(--secondary);
+  color: var(--primary);
+  box-shadow: 0 4px 14px rgba(255, 159, 28, 0.3);
+}
+.btn-primary:hover {
+  background-color: var(--secondary-hover);
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px rgba(255, 159, 28, 0.5);
+}
+
+.btn-secondary {
+  background-color: transparent;
+  color: var(--primary);
+  border: 2px solid var(--primary);
+}
+.btn-secondary:hover {
+  background-color: var(--primary);
+  color: var(--text-light);
+  transform: translateY(-2px);
+}
+
+.btn-light {
+  background-color: var(--bg-white);
+  color: var(--primary);
+  box-shadow: var(--shadow-sm);
+}
+.btn-light:hover {
+  transform: translateY(-2px);
+  box-shadow: var(--shadow-md);
+}
+
+.btn-danger {
+  background-color: #e63946;
+  color: white;
+}
+.btn-danger:hover {
+  background-color: #c92a3a;
+  transform: translateY(-2px);
+}
+
+.btn-glow {
+  animation: pulse-glow 3s infinite;
+}
+
+.btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+  transform: none !important;
+  box-shadow: none !important;
+}
+
+
+/* Custom Responsive Grids */
+.threefold-grid {
+  display: grid;
+  grid-template-columns: 0.8fr 1.2fr;
+  gap: 48px;
+  align-items: center;
+}
+
+.gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 16px;
+  margin-top: 40px;
+}
+
+.gallery-item {
+  height: 220px;
+  overflow: hidden;
+  border-radius: 8px;
+  box-shadow: var(--shadow-sm);
+}
+
+@media (max-width: 992px) {
+  .threefold-grid {
+    grid-template-columns: 1fr;
+    text-align: center;
+    gap: 32px;
+  }
+  .threefold-grid > div {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .threefold-grid ul {
+    text-align: left;
+  }
+  .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .gallery-item {
+    height: 180px;
+  }
+}
+
+@media (max-width: 576px) {
+  .gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 8px;
+  }
+  .gallery-item {
+    height: 120px;
+  }
+}
+
+/* Global Responsive Design Support for all Screens */
+@media (max-width: 991px) {
+  /* Toggle navbar burger menu button */
+  header button[style*="display: none"] {
+    display: block !important;
+  }
+  /* Hide default desktop links */
+  header nav[style*="display: flex"] {
+    display: none !important;
+  }
+  
+  /* Hero slide height adjustment */
+  div[style*="height: 500px"] {
+    height: 320px !important;
+  }
+
+  /* About section collapse */
+  .about-biography-grid {
+    grid-template-columns: 1fr !important;
+    gap: 32px !important;
+    text-align: center !important;
+  }
+  .about-biography-grid > div:last-child {
+    order: -1 !important; /* Move photo to top */
+  }
+  .about-biography-grid div {
+    align-items: center !important;
+  }
+  .about-biography-grid p {
+    text-align: center !important;
+  }
+}
+
+@media (max-width: 480px) {
+  div[style*="height: 320px"] {
+    height: 220px !important;
+  }
+  /* Slide Arrow adjustments */
+  button[style*="left: 24px"] {
+    left: 8px !important;
+    width: 36px !important;
+    height: 36px !important;
+  }
+  button[style*="right: 24px"] {
+    right: 8px !important;
+    width: 36px !important;
+    height: 36px !important;
+  }
+}
+
+/* continuous scrolling marquee with manual scroll & 3D tilt effects for credentials */
+.duplicate {
+  display: none !important;
+}
+
+@media (max-width: 576px) {
+  .duplicate {
+    display: flex !important;
+  }
+  section[style*="padding: 60px 24px"] {
+    padding: 16px 0 !important;
+  }
+  .credentials-scroll-container {
+    display: flex !important;
+    flex-direction: row !important;
+    overflow-x: auto !important; /* Allow manual drag/scroll */
+    scroll-behavior: auto !important; /* Changed to auto for smooth JS animation scrolling */
+    gap: 20px !important;
+    padding: 24px 16px !important;
+    width: 100% !important;
+    -webkit-overflow-scrolling: touch;
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  .credentials-scroll-container::-webkit-scrollbar {
+    display: none !important; /* Hide scrollbar for Chrome, Safari and Opera */
+  }
+  .cred-slide-card {
+    flex: 0 0 240px !important;
+    padding: 16px !important;
+    margin: 0 !important;
+    background: #FFFFFF !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.06), 0 2px 6px rgba(0,0,0,0.04) !important;
+    border: 1px solid rgba(0, 0, 0, 0.05) !important;
+    transition: transform 0.3s ease, box-shadow 0.3s ease !important;
+  }
+  .cred-slide-card:hover {
+    transform: translateY(-4px) scale(1.02) !important;
+    box-shadow: 0 12px 24px rgba(0,0,0,0.1) !important;
+  }
+  .credentials-scroll-container img {
+    max-height: 180px !important;
+    width: 100% !important;
+    height: auto !important;
+    object-fit: contain !important;
+  }
+}
+
+/* continuous scrolling marquee with manual scroll & 3D tilt effects for books */
+@media (max-width: 576px) {
+  .books-scroll-container {
+    display: flex !important;
+    flex-direction: row !important;
+    overflow-x: auto !important; /* Allow manual drag/scroll */
+    scroll-behavior: auto !important;
+    gap: 20px !important;
+    padding: 24px 16px !important;
+    width: 100% !important;
+    -webkit-overflow-scrolling: touch;
+    -ms-overflow-style: none;  /* IE and Edge */
+    scrollbar-width: none;  /* Firefox */
+  }
+  .books-scroll-container::-webkit-scrollbar {
+    display: none !important; /* Hide scrollbar */
+  }
+  .books-scroll-container > div {
+    flex: 0 0 250px !important;
+    margin: 0 !important;
+    background: #FFFFFF !important;
+    border-radius: 16px !important;
+    box-shadow: 0 8px 20px rgba(0,0,0,0.06), 0 2px 6px rgba(0,0,0,0.04) !important;
+    border: 1px solid rgba(0, 0, 0, 0.05) !important;
+    transition: transform 0.3s ease, box-shadow 0.3s ease !important;
+  }
+  .books-scroll-container > div:hover {
+    transform: translateY(-4px) scale(1.02) !important;
+    box-shadow: 0 12px 24px rgba(0,0,0,0.1) !important;
+  }
+}
+
+/* YouTube layout & playlist styling */
+.youtube-layout {
+  display: grid;
+  grid-template-columns: 1.6fr 0.9fr;
+  gap: 32px;
+  background: #FFF;
+  border-radius: 16px;
+  padding: 24px;
+  box-shadow: 0 4px 20px rgba(0,0,0,0.05);
+  border: 1px solid rgba(26,27,75,0.06);
+}
+
+.playlist-item-card {
+  transition: all 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.playlist-item-card:hover {
+  background: rgba(255, 159, 28, 0.08) !important;
+  border-color: #FF9F1C !important;
+  transform: translateX(4px);
+}
+
+@media (max-width: 991px) {
+  .youtube-layout {
+    grid-template-columns: 1fr;
+    gap: 24px;
+    padding: 16px;
+  }
+}
+
+/* â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•
+   SCROLL ANIMATION SYSTEM â€” Block & Section Entrance Effects
+   Apply via data-sa-animation attribute on the wrapper div.
+   The JS IntersectionObserver adds .sa-visible to trigger the animation.
+   â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â•â• */
+
+/* --- Base state: all animated blocks start hidden --- */
+[data-sa-animation]:not([data-sa-animation="none"]) {
+  opacity: 0;
+  will-change: opacity, transform;
+  transition-property: opacity, transform;
+}
+
+/* --- Visible state: applied by IntersectionObserver --- */
+[data-sa-animation].sa-visible {
+  opacity: 1;
+}
+
+/* â”€â”€ Keyframes â”€â”€ */
+@keyframes sa-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+@keyframes sa-fade-up {
+  from { opacity: 0; transform: translateY(40px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes sa-fade-down {
+  from { opacity: 0; transform: translateY(-40px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes sa-fade-left {
+  from { opacity: 0; transform: translateX(50px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes sa-fade-right {
+  from { opacity: 0; transform: translateX(-50px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes sa-zoom-in {
+  from { opacity: 0; transform: scale(0.85); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes sa-zoom-out {
+  from { opacity: 0; transform: scale(1.15); }
+  to   { opacity: 1; transform: scale(1); }
+}
+@keyframes sa-flip-up {
+  from { opacity: 0; transform: perspective(800px) rotateX(20deg) translateY(30px); }
+  to   { opacity: 1; transform: perspective(800px) rotateX(0deg) translateY(0); }
+}
+@keyframes sa-flip-left {
+  from { opacity: 0; transform: perspective(800px) rotateY(-25deg); }
+  to   { opacity: 1; transform: perspective(800px) rotateY(0deg); }
+}
+@keyframes sa-flip-right {
+  from { opacity: 0; transform: perspective(800px) rotateY(25deg); }
+  to   { opacity: 1; transform: perspective(800px) rotateY(0deg); }
+}
+@keyframes sa-bounce-in {
+  0%   { opacity: 0; transform: scale(0.6); }
+  60%  { opacity: 1; transform: scale(1.05); }
+  80%  { transform: scale(0.97); }
+  100% { transform: scale(1); }
+}
+@keyframes sa-slide-up {
+  from { opacity: 0; transform: translateY(80px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes sa-slide-down {
+  from { opacity: 0; transform: translateY(-80px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+@keyframes sa-slide-left {
+  from { opacity: 0; transform: translateX(100px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes sa-slide-right {
+  from { opacity: 0; transform: translateX(-100px); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+@keyframes sa-rotate-in {
+  from { opacity: 0; transform: rotate(-8deg) scale(0.9); }
+  to   { opacity: 1; transform: rotate(0deg) scale(1); }
+}
+@keyframes sa-skew-up {
+  from { opacity: 0; transform: skewY(4deg) translateY(30px); }
+  to   { opacity: 1; transform: skewY(0deg) translateY(0); }
+}
+@keyframes sa-blur-in {
+  from { opacity: 0; filter: blur(12px); transform: scale(1.02); }
+  to   { opacity: 1; filter: blur(0px); transform: scale(1); }
+}
+@keyframes sa-roll-in {
+  from { opacity: 0; transform: translateX(-80px) rotate(-15deg); }
+  to   { opacity: 1; transform: translateX(0) rotate(0deg); }
+}
+@keyframes sa-swing-in {
+  0%   { opacity: 0; transform: rotate(-10deg) translateY(-20px); }
+  60%  { transform: rotate(4deg); opacity: 1; }
+  80%  { transform: rotate(-2deg); }
+  100% { transform: rotate(0deg); opacity: 1; }
+}
+@keyframes sa-elastic-up {
+  0%   { opacity: 0; transform: translateY(60px) scaleY(0.8); }
+  60%  { opacity: 1; transform: translateY(-10px) scaleY(1.04); }
+  80%  { transform: translateY(4px) scaleY(0.98); }
+  100% { transform: translateY(0) scaleY(1); }
+}
+@keyframes sa-pulse-in {
+  0%   { opacity: 0; transform: scale(0.95); }
+  50%  { opacity: 1; transform: scale(1.03); }
+  100% { transform: scale(1); }
+}
+
+/* â”€â”€ Animation trigger classes (applied when .sa-visible is added) â”€â”€ */
+[data-sa-animation="fade-in"].sa-visible               { animation: sa-fade-in var(--sa-dur, 0.7s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="fade-up"].sa-visible               { animation: sa-fade-up var(--sa-dur, 0.7s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="fade-down"].sa-visible             { animation: sa-fade-down var(--sa-dur, 0.7s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="fade-left"].sa-visible             { animation: sa-fade-left var(--sa-dur, 0.7s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="fade-right"].sa-visible            { animation: sa-fade-right var(--sa-dur, 0.7s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="zoom-in"].sa-visible               { animation: sa-zoom-in var(--sa-dur, 0.7s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="zoom-out"].sa-visible              { animation: sa-zoom-out var(--sa-dur, 0.7s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="flip-up"].sa-visible               { animation: sa-flip-up var(--sa-dur, 0.8s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="flip-left"].sa-visible             { animation: sa-flip-left var(--sa-dur, 0.8s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="flip-right"].sa-visible            { animation: sa-flip-right var(--sa-dur, 0.8s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="bounce-in"].sa-visible             { animation: sa-bounce-in var(--sa-dur, 0.9s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="slide-up"].sa-visible              { animation: sa-slide-up var(--sa-dur, 0.8s) var(--sa-ease, cubic-bezier(0.25,0.46,0.45,0.94)) var(--sa-delay, 0s) both; }
+[data-sa-animation="slide-down"].sa-visible            { animation: sa-slide-down var(--sa-dur, 0.8s) var(--sa-ease, cubic-bezier(0.25,0.46,0.45,0.94)) var(--sa-delay, 0s) both; }
+[data-sa-animation="slide-left"].sa-visible            { animation: sa-slide-left var(--sa-dur, 0.8s) var(--sa-ease, cubic-bezier(0.25,0.46,0.45,0.94)) var(--sa-delay, 0s) both; }
+[data-sa-animation="slide-right"].sa-visible           { animation: sa-slide-right var(--sa-dur, 0.8s) var(--sa-ease, cubic-bezier(0.25,0.46,0.45,0.94)) var(--sa-delay, 0s) both; }
+[data-sa-animation="rotate-in"].sa-visible             { animation: sa-rotate-in var(--sa-dur, 0.8s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="skew-up"].sa-visible               { animation: sa-skew-up var(--sa-dur, 0.7s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="blur-in"].sa-visible               { animation: sa-blur-in var(--sa-dur, 0.9s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="roll-in"].sa-visible               { animation: sa-roll-in var(--sa-dur, 0.8s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="swing-in"].sa-visible              { animation: sa-swing-in var(--sa-dur, 0.9s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="elastic-up"].sa-visible            { animation: sa-elastic-up var(--sa-dur, 0.9s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+[data-sa-animation="pulse-in"].sa-visible              { animation: sa-pulse-in var(--sa-dur, 0.6s) var(--sa-ease, ease) var(--sa-delay, 0s) both; }
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  [data-sa-animation] {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+  }
+}
+
+/* --- Staggered children setup --- */
+[data-sa-animation]:not([data-sa-animation="none"])[data-sa-stagger="true"] {
+  opacity: 1 !important;
+  transform: none !important;
+  animation: none !important;
+}
+
+[data-sa-animation]:not([data-sa-animation="none"])[data-sa-stagger="true"] > * {
+  opacity: 0;
+  will-change: opacity, transform;
+  transition-property: opacity, transform;
+}
+
+[data-sa-animation]:not([data-sa-animation="none"])[data-sa-stagger="true"] > *:nth-child(1) { --sa-child-delay: 0s; }
+[data-sa-animation]:not([data-sa-animation="none"])[data-sa-stagger="true"] > *:nth-child(2) { --sa-child-delay: 0.15s; }
+[data-sa-animation]:not([data-sa-animation="none"])[data-sa-stagger="true"] > *:nth-child(3) { --sa-child-delay: 0.3s; }
+[data-sa-animation]:not([data-sa-animation="none"])[data-sa-stagger="true"] > *:nth-child(4) { --sa-child-delay: 0.45s; }
+[data-sa-animation]:not([data-sa-animation="none"])[data-sa-stagger="true"] > *:nth-child(n+5) { --sa-child-delay: 0.6s; }
+
+[data-sa-animation="fade-in"][data-sa-stagger="true"].sa-visible > * { animation: sa-fade-in var(--sa-dur, 0.7s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="fade-up"][data-sa-stagger="true"].sa-visible > * { animation: sa-fade-up var(--sa-dur, 0.7s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="fade-down"][data-sa-stagger="true"].sa-visible > * { animation: sa-fade-down var(--sa-dur, 0.7s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="fade-left"][data-sa-stagger="true"].sa-visible > * { animation: sa-fade-left var(--sa-dur, 0.7s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="fade-right"][data-sa-stagger="true"].sa-visible > * { animation: sa-fade-right var(--sa-dur, 0.7s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="zoom-in"][data-sa-stagger="true"].sa-visible > * { animation: sa-zoom-in var(--sa-dur, 0.7s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="zoom-out"][data-sa-stagger="true"].sa-visible > * { animation: sa-zoom-out var(--sa-dur, 0.7s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="slide-up"][data-sa-stagger="true"].sa-visible > * { animation: sa-slide-up var(--sa-dur, 0.8s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="slide-down"][data-sa-stagger="true"].sa-visible > * { animation: sa-slide-down var(--sa-dur, 0.8s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="slide-left"][data-sa-stagger="true"].sa-visible > * { animation: sa-slide-left var(--sa-dur, 0.8s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="slide-right"][data-sa-stagger="true"].sa-visible > * { animation: sa-slide-right var(--sa-dur, 0.8s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="flip-up"][data-sa-stagger="true"].sa-visible > * { animation: sa-flip-up var(--sa-dur, 0.8s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="bounce-in"][data-sa-stagger="true"].sa-visible > * { animation: sa-bounce-in var(--sa-dur, 0.9s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="rotate-in"][data-sa-stagger="true"].sa-visible > * { animation: sa-rotate-in var(--sa-dur, 0.8s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="blur-in"][data-sa-stagger="true"].sa-visible > * { animation: sa-blur-in var(--sa-dur, 0.9s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="elastic-up"][data-sa-stagger="true"].sa-visible > * { animation: sa-elastic-up var(--sa-dur, 0.9s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="swing-in"][data-sa-stagger="true"].sa-visible > * { animation: sa-swing-in var(--sa-dur, 0.9s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="pulse-in"][data-sa-stagger="true"].sa-visible > * { animation: sa-pulse-in var(--sa-dur, 0.6s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="roll-in"][data-sa-stagger="true"].sa-visible > * { animation: sa-roll-in var(--sa-dur, 0.8s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+[data-sa-animation="skew-up"][data-sa-stagger="true"].sa-visible > * { animation: sa-skew-up var(--sa-dur, 0.7s) var(--sa-ease, ease) calc(var(--sa-delay, 0s) + var(--sa-child-delay, 0s)) both; }
+
+/* Typing Effect Cursor */
+@keyframes sa-blink {
+  from, to { opacity: 0; }
+  50% { opacity: 1; }
+}
+.sa-typing-cursor {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  background-color: currentColor;
+  margin-left: 3px;
+  animation: sa-blink 0.8s infinite;
+  vertical-align: middle;
+}
+
+/* Handwriting Pencil Animation */
+@keyframes sa-pencil-write {
+  0% { transform: rotate(0deg) translate(0, 0); }
+  100% { transform: rotate(-12deg) translate(3px, -2px); }
+}
+
+.sa-handwritten-text {
+  font-family: 'Caveat', 'Playpen Sans', 'Architects Daughter', cursive !important;
+}
+
+/* Sparkle / Shine Animation */
+@keyframes sa-shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.sa-sparkle-text {
+  background: linear-gradient(120deg, currentColor 35%, #FFD700 50%, currentColor 65%);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sa-shimmer 3s infinite linear;
+}
+
+/* Rainbow flow animation */
+@keyframes sa-rainbow-flow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 400% 50%; }
+}
+.sa-rainbow-text {
+  background: linear-gradient(to right, #ef4444, #f97316, #eab308, #22c55e, #3b82f6, #6366f1, #a855f7, #ef4444);
+  background-size: 400% auto;
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: sa-rainbow-flow 8s linear infinite;
+}
+
+/* Neon Glow Flicker */
+@keyframes sa-neon-flicker {
+  0%, 19%, 21%, 23%, 25%, 54%, 56%, 100% {
+    text-shadow: 0 0 4px #fff, 0 0 10px #7C3AED, 0 0 20px #7C3AED, 0 0 30px #7C3AED;
+    opacity: 1;
+  }
+  20%, 24%, 55% {
+    text-shadow: none;
+    opacity: 0.75;
+  }
+}
+.sa-neon-flicker-text {
+  animation: sa-neon-flicker 2.5s infinite alternate;
+}
+
+/* Sine wave animation */
+@keyframes sa-wave-sine-anim {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-7px); }
+}
+
+

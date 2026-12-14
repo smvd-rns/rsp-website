@@ -372,3 +372,13 @@ body {
   overflow: visible;
   pointer-events: auto;
 }
+
+/* Prevent horizontal page shake when Radix Select/Dialog locks body scroll */
+html {
+  scrollbar-gutter: stable;
+}
+
+body[data-scroll-locked] {
+  margin-right: 0 !important;
+  padding-right: 0 !important;
+}

@@ -12,6 +12,7 @@ import {
   FlaskConical,
   FolderTree,
   Globe,
+  GraduationCap,
   HelpCircle,
   Home,
   Images,
@@ -63,6 +64,23 @@ const adminSections: AdminSectionConfig[] = [
       cardBg: "bg-sky-50/35 hover:bg-sky-50/70",
       accent: "text-sky-700",
       badgeStyle: "bg-sky-100 text-sky-800 border-sky-300",
+    },
+  },
+  {
+    title: "LMS & Courses",
+    subtitle: "Courses, Quizzes & Roles",
+    description:
+      "Create courses, build lessons, grade exams, manage coupons, and view student reports.",
+    url: "/lms-admin",
+    icon: GraduationCap,
+    badge: "LMS",
+    theme: {
+      iconBg: "bg-indigo-500/15 text-indigo-700",
+      iconColor: "text-indigo-700",
+      border: "border-indigo-200/90 hover:border-indigo-400",
+      cardBg: "bg-indigo-50/35 hover:bg-indigo-50/70",
+      accent: "text-indigo-700",
+      badgeStyle: "bg-indigo-100 text-indigo-800 border-indigo-300",
     },
   },
   {

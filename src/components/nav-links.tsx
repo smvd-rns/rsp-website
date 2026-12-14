@@ -45,7 +45,7 @@ const navLinks: {
       title: "Donate",
     },
     {
-      href: "https://courses.radheshyamdas.com/",
+      href: "/courses",
       Icon: GraduationCap,
       title: "Online certified course",
     },

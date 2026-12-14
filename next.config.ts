@@ -126,10 +126,12 @@ const nextConfig: NextConfig = {
                 "'unsafe-inline'",
                 "https://*.radheshyamdas.com",
                 "https://static.cloudflareinsights.com",
+                "https://checkout.razorpay.com",
+                "https://*.razorpay.com",
               ]
                 .filter(Boolean)
                 .join(" "),
-              "style-src 'self' 'unsafe-inline'",
+              "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://*.razorpay.com",
               [
                 "img-src",
                 "'self'",
@@ -143,6 +145,7 @@ const nextConfig: NextConfig = {
                 "https://*.youtube.com",
                 "https://cdn.shopify.com",
                 "https://voicepublication.in",
+                "https://*.razorpay.com",
                 process.env["NEXT_PUBLIC_ASSET_PROXY"],
               ]
                 .filter(Boolean)
@@ -159,18 +162,21 @@ const nextConfig: NextConfig = {
                 "https://*.google.com",
                 "https://*.googleapis.com",
                 "https://*.googleusercontent.com",
+                "https://api.razorpay.com",
+                "https://lumberjack.razorpay.com",
+                "https://*.razorpay.com",
               ]
                 .filter(Boolean)
                 .join(" "),
-              "font-src 'self' data:",
-              "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://*.google.com",
+              "font-src 'self' data: https://fonts.gstatic.com https://*.razorpay.com",
+              "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://*.google.com https://api.razorpay.com https://checkout.razorpay.com https://*.razorpay.com",
               "frame-ancestors 'self'",
               "object-src 'none'",
             ].join("; "),
           },
           {
             key: "Cross-Origin-Opener-Policy",
-            value: "same-origin",
+            value: "same-origin-allow-popups",
           },
           {
             key: "X-Frame-Options",

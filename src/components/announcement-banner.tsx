@@ -20,6 +20,7 @@ export const TopAnnouncementBanner = () => {
 
   if (
     pathname?.startsWith("/admin") ||
+    pathname?.startsWith("/lms-admin") ||
     pathname === "/queries" ||
     !homepageData?.announcements?.length
   ) {

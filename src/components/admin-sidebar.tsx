@@ -9,6 +9,7 @@ import {
   Flag,
   FlaskConical,
   FolderTree,
+  GraduationCap,
   HelpCircle,
   Home,
   Images,
@@ -56,6 +57,13 @@ const coreItems = [
     icon: FolderTree,
     color: "text-sky-700",
     bg: "bg-sky-500/15",
+  },
+  {
+    title: "LMS Courses",
+    url: "/lms-admin",
+    icon: GraduationCap,
+    color: "text-indigo-700",
+    bg: "bg-indigo-500/15",
   },
   {
     title: "User Management",
