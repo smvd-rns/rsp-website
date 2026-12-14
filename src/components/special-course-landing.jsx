@@ -9,6 +9,7 @@ import {
 } from 'lucide-react';
 import { formatImageUrl } from '@/lib/lms-image-url';
 import { resolveAnchorPosition } from '@/lib/floating-text-position';
+import { CourseReviews } from '@/app/courses/[slug]/_components/course-reviews';
 
 // Self-contained scroll-triggered Typewriter Text Reveal
 // Self-contained scroll-triggered Animated Text Reveal
@@ -2235,6 +2236,19 @@ export default function SpecialCourseLanding({
     );
   }
 
+  function renderCourseReviews(block) {
+    const p = block.props || {};
+    const courseSlug = slug || course?.slug;
+    if (!courseSlug) return null;
+    return (
+      <section style={{ background: p.background || '#ffffff', padding: `${p.paddingY ?? 48}px 20px` }}>
+        <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
+          <CourseReviews slug={courseSlug} isEnrolled={Boolean(isEnrolled)} />
+        </div>
+      </section>
+    );
+  }
+
   function renderSystemYoutube(block) {
     const pinned = block.props?.pinnedVideos || homeConfig?.pinnedVideos || [];
     const customList = block.props?.customVideos || [];
@@ -2373,6 +2387,7 @@ export default function SpecialCourseLanding({
         case 'timeline': return renderTimeline(block);
         case 'accordion': return renderAccordion(block, isNested);
         case 'faq': return renderFaq(block);
+        case 'course_reviews': return renderCourseReviews(block);
         case 'instructor': return renderInstructor(block);
         case 'curriculum': return renderCurriculum(block);
         case 'course_materials': return renderCourseMaterials(block);

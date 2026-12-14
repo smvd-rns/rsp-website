@@ -44,6 +44,7 @@ const BLOCK_TYPES = [
   { type: 'course_materials', label: 'Course Materials', icon: '📦', desc: 'Course study materials/books (auto-populated)', color: '#FF9F1C' },
   { type: 'enroll_card', label: 'Enroll Card', icon: '💰', desc: 'Price & enroll button', color: '#16A34A' },
   { type: 'faq', label: 'FAQ Accordion', icon: '❓', desc: 'Frequently asked questions', color: '#DC2626' },
+  { type: 'course_reviews', label: 'Course Reviews', icon: '⭐', desc: 'Live student ratings & comments', color: '#F59E0B' },
   { type: 'system_hero_slides', label: 'System: Hero Slides', icon: '🎠', desc: 'Standard homepage sliding poster hero', color: '#1A1B4B' },
   { type: 'system_credentials', label: 'System: Credentials', icon: '🎓', desc: 'Standard credentials/monk certificates row', color: '#1A1B4B' },
   { type: 'system_logos', label: 'System: Corporate Logos', icon: '🏢', desc: 'Standard corporate trainer logos slider', color: '#1A1B4B' },
@@ -269,6 +270,11 @@ const DEFAULT_PROPS = {
     background: '#fff',
     paddingY: 32,
     maxWidth: '900px',
+  },
+  course_reviews: {
+    title: 'Student Ratings & Reviews',
+    background: '#ffffff',
+    paddingY: 48
   },
   gallery: {
     title: 'Photo Gallery',
