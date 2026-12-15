@@ -208,7 +208,9 @@ export const RecordingCard = ({
     const fileName = `${rec.name.replace(/[/\\?%*:|"<>\s]/g, "_")}.mp3`;
     toast.info(`Starting audio download: ${fileName}`, { duration: 3000 });
 
-    let url = getAssetUrl(rec.audio_id);
+    let url = rec.audio_id.startsWith("http")
+      ? getAssetUrl(rec.audio_id)
+      : `${getAssetProxyUrl(rec.audio_id)}?download=1&filename=${encodeURIComponent(fileName)}`;
     let objectUrl: string | null = null;
 
     try {

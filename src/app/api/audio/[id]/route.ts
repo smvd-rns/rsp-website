@@ -49,6 +49,16 @@ export async function GET(
       responseHeaders.set('Content-Length', contentLength);
     }
 
+    const isDownload = req.nextUrl.searchParams.get('download') === '1';
+    if (isDownload) {
+      const rawFilename = req.nextUrl.searchParams.get('filename') || `${id}.mp3`;
+      const safeFilename = rawFilename.replace(/["\r\n\\]/g, '_');
+      responseHeaders.set(
+        'Content-Disposition',
+        `attachment; filename="${safeFilename}"`,
+      );
+    }
+
     return new NextResponse(upstreamRes.body, {
       status: upstreamRes.status,
       headers: responseHeaders,

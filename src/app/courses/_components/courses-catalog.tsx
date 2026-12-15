@@ -5,7 +5,9 @@ import {
   BookOpen,
   CheckCircle2,
   ChevronRight,
+  ExternalLink,
   GraduationCap,
+  Info,
   Layers,
   Search,
   Settings,
@@ -212,6 +214,34 @@ export const CoursesCatalog = () => {
 
   return (
     <div className="lms-theme mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-8">
+      {/* Notice for users who purchased courses on the older portal */}
+      <div
+        role="note"
+        className="mb-4 flex flex-col gap-3 rounded-xl border border-amber-500/35 bg-amber-500/10 px-4 py-3 sm:mb-6 sm:flex-row sm:items-center sm:justify-between sm:px-5 sm:py-3.5"
+      >
+        <div className="flex items-start gap-2.5 sm:items-center">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400 sm:mt-0 sm:h-5 sm:w-5" />
+          <p className="text-xs leading-relaxed text-foreground sm:text-sm">
+            <span className="font-semibold">Registered on our older website?</span>{" "}
+            If you previously purchased a course on our earlier portal, please access it on our legacy courses site.
+          </p>
+        </div>
+        <Button
+          asChild
+          size="sm"
+          className="w-full shrink-0 gap-1.5 rounded-lg bg-amber-600 text-white hover:bg-amber-700 sm:w-auto"
+        >
+          <a
+            href="https://coursesradheshyamdas.ongraphy.com/s/store"
+            target="_blank"
+            rel="noopener noreferrer"
+          >
+            <span>Visit Legacy Portal</span>
+            <ExternalLink className="h-3.5 w-3.5" />
+          </a>
+        </Button>
+      </div>
+
       {/* Top-level Courses vs Packages & Bundles Switcher */}
       <div className="mb-3.5 flex flex-col gap-2.5 sm:mb-5 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-slate-200/80 sm:pb-4">
         <div className="grid w-full grid-cols-2 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:inline-flex sm:w-auto">
