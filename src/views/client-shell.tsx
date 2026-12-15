@@ -216,7 +216,11 @@ export const ClientShell = ({
       {/* Recordings Section */}
       {recordings.length > 0 && (
         <section className="flex flex-col gap-4">
-          <RecordingsSection {...{ recordings }} categoryName={category.name} />
+          <RecordingsSection
+            {...{ recordings }}
+            categoryName={category.name}
+            category={category}
+          />
         </section>
       )}
 

@@ -3,7 +3,7 @@
 import { Music } from "lucide-react";
 import { useMemo, useState } from "react";
 import { naturalSortByName, sortByDate, sortByOrderInd } from "@/lib/utils";
-import type { EnrichedRecording } from "@/types";
+import type { Category, EnrichedRecording } from "@/types";
 import { DownloadRecordingsModal } from "./download-recordings-modal";
 import { RecordingCards } from "./recording-cards";
 import {
@@ -14,11 +14,13 @@ import {
 interface RecordingListProps {
   recordings: EnrichedRecording[];
   categoryName: string;
+  category?: Category;
 }
 
 export const RecordingsSection = ({
   recordings,
   categoryName,
+  category,
 }: RecordingListProps) => {
   "use no memo";
   const [sortBy, setSortBy] = useState<SortOption>("name");
@@ -62,7 +64,7 @@ export const RecordingsSection = ({
           setViewMode={setViewMode}
         />
 
-        <RecordingCards {...{ sortedRecordings, viewMode }} />
+        <RecordingCards {...{ sortedRecordings, viewMode, category }} />
       </div>
 
       {isDownloadModalOpen && (

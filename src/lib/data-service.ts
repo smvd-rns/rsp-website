@@ -1,6 +1,10 @@
 import pool from './db';
 import { naturalSortByName } from './utils';
-import { resolveDirectCategoryImageUrl, isDefaultCategoryArtwork } from './storage';
+import {
+  resolveDirectCategoryImageUrl,
+  isDefaultCategoryArtwork,
+  getSeniorVaishnavaDevoteeUrlPath,
+} from './storage';
 import type { Category, EnrichedRecording } from '@/types';
 import type { CategoryPageData } from '@/hooks/use-category-page';
 
@@ -358,24 +362,60 @@ export async function getCategoryPageDataFromDb(
     parentCategories = parentIds.map((id) => pMap.get(id)).filter(Boolean);
   }
 
-  // If current category has no custom image, fall back to nearest parent category artwork
-  const currentCatImg = resolveDirectCategoryImageUrl(category);
-  if (isDefaultCategoryArtwork(currentCatImg)) {
-    for (let i = parentCategories.length - 1; i >= 0; i--) {
-      const p = parentCategories[i];
-      const pImg = resolveDirectCategoryImageUrl(p);
-      if (!isDefaultCategoryArtwork(pImg)) {
-        category.image_url = pImg;
-        if (p.img) category.img = Number(p.img);
-        break;
+  // For Senior Vaishnavas Vani, propagate the depth-2 senior devotee's photo to all descendant subcategories
+  const devoteeUrlPath = getSeniorVaishnavaDevoteeUrlPath(category.url_path);
+  let seniorDevoteeImg: string | null = null;
+  let seniorDevoteeImgId: number | null = null;
+
+  if (devoteeUrlPath) {
+    const devoteeCat =
+      String(category.url_path || '').trim() === devoteeUrlPath
+        ? category
+        : parentCategories.find(
+            (p: any) => String(p.url_path || '').trim() === devoteeUrlPath,
+          );
+    if (devoteeCat) {
+      const resolved = resolveDirectCategoryImageUrl(devoteeCat);
+      if (!isDefaultCategoryArtwork(resolved)) {
+        seniorDevoteeImg = resolved;
+        if (devoteeCat.img) seniorDevoteeImgId = Number(devoteeCat.img);
       }
     }
   }
 
-  // Resolve subcategories: if a subcategory has no custom image, fall back to parent category artwork
+  if (
+    seniorDevoteeImg &&
+    devoteeUrlPath &&
+    String(category.url_path || '').trim() !== devoteeUrlPath
+  ) {
+    category.image_url = seniorDevoteeImg;
+    if (seniorDevoteeImgId) category.img = seniorDevoteeImgId;
+  } else {
+    // If current category has no custom image, fall back to nearest parent category artwork
+    const currentCatImg = resolveDirectCategoryImageUrl(category);
+    if (isDefaultCategoryArtwork(currentCatImg)) {
+      for (let i = parentCategories.length - 1; i >= 0; i--) {
+        const p = parentCategories[i];
+        const pImg = resolveDirectCategoryImageUrl(p);
+        if (!isDefaultCategoryArtwork(pImg)) {
+          category.image_url = pImg;
+          if (p.img) category.img = Number(p.img);
+          break;
+        }
+      }
+    }
+  }
+
+  // Resolve subcategories: if inside a Senior Vaishnava devotee subtree, force devotee artwork;
+  // otherwise fall back to parent category artwork when subcategory has no custom image
   const subcategories = subRes.rows
     .map((row: any) => {
       const sub = mapCategoryRow(row);
+      if (seniorDevoteeImg) {
+        sub.image_url = seniorDevoteeImg;
+        if (seniorDevoteeImgId) sub.img = seniorDevoteeImgId;
+        return sub;
+      }
       const subImg = resolveDirectCategoryImageUrl(sub);
       if (isDefaultCategoryArtwork(subImg)) {
         const parentImg = resolveDirectCategoryImageUrl(category);

@@ -44,7 +44,7 @@ import {
   copyToClipboard,
   parseSize,
 } from "@/lib/utils";
-import type { EnrichedRecording } from "@/types";
+import type { Category, EnrichedRecording } from "@/types";
 import { RecordingMeta } from "./recording-meta";
 import {
   AlertDialog,
@@ -71,6 +71,7 @@ interface RecordingCardProps {
   m: string | null;
   onKeyDown: React.KeyboardEventHandler<HTMLDivElement>;
   viewMode?: "grid" | "list";
+  category?: Category;
 }
 
 const CACHE_NAME = "rsp-audio-cache";
@@ -94,6 +95,7 @@ export const RecordingCard = ({
   m,
   onKeyDown,
   viewMode = "grid",
+  category,
 }: RecordingCardProps) => {
   const { isPlaying, currentAudioId } = useAudioPlayback();
   const [isCached, setIsCached] = useState(false);
@@ -447,7 +449,9 @@ export const RecordingCard = ({
     const ytCover = rec.yt_id ? `/api/thumbnail/${rec.yt_id}` : null;
     const fallbackCover = "/rsp.webp";
 
-    const initialCat = categories?.find((c) => c?.id === rec.category_id);
+    const initialCat =
+      categories?.find((c) => c?.id === rec.category_id) ??
+      (category && rec.category_id === category.id ? category : undefined);
     const categoryCover = initialCat
       ? getCategoryImageUrl(initialCat, "webp", categories)
       : null;

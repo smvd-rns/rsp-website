@@ -85,6 +85,62 @@ export const isDefaultCategoryArtwork = (url?: string | null): boolean =>
   url === DEFAULT_FALLBACK_IMAGE_URL ||
   url.includes(DEFAULT_FALLBACK_IMAGE_ID);
 
+const SENIOR_VAISHNAVAS_ROOT = "senior-vaishnavas-vani";
+
+/**
+ * Returns the depth-2 senior devotee `url_path` (e.g. `senior-vaishnavas-vani.hh-bhakti-charu-swami-maharaj`)
+ * when `urlPath` belongs to a senior devotee or any of its descendant subcategories.
+ * Returns `null` for `senior-vaishnavas-vani` itself and all other categories on the site.
+ */
+export const getSeniorVaishnavaDevoteeUrlPath = (
+  urlPath: unknown,
+): string | null => {
+  if (typeof urlPath !== "string" || !urlPath.trim()) return null;
+  const segments = urlPath.trim().split(".").filter(Boolean);
+  if (segments.length >= 2 && segments[0] === SENIOR_VAISHNAVAS_ROOT) {
+    return `${segments[0]}.${segments[1]}`;
+  }
+  return null;
+};
+
+const toCategoryMap = (
+  allCategories: Category[] | Map<number, Category> | Record<number, Category>,
+): Map<number, Category> => {
+  if (allCategories instanceof Map) return allCategories;
+  if (Array.isArray(allCategories)) {
+    return new Map(allCategories.map((c) => [Number(c.id), c]));
+  }
+  return new Map(
+    Object.entries(allCategories).map(([k, v]) => [Number(k), v as Category]),
+  );
+};
+
+const findSeniorDevoteeCategory = (
+  cat: Category,
+  devoteeUrlPath: string,
+  catMap: Map<number, Category>,
+): Category | undefined => {
+  const pathStr = String(cat.path || "").trim();
+  if (pathStr) {
+    const ancestorIds = pathStr
+      .split(".")
+      .map(Number)
+      .filter((n) => !Number.isNaN(n) && n > 0);
+    for (const ancId of ancestorIds) {
+      const ancestor = catMap.get(ancId);
+      if (ancestor && String(ancestor.url_path || "").trim() === devoteeUrlPath) {
+        return ancestor;
+      }
+    }
+  }
+  for (const candidate of catMap.values()) {
+    if (String(candidate.url_path || "").trim() === devoteeUrlPath) {
+      return candidate;
+    }
+  }
+  return undefined;
+};
+
 export const getCategoryImageUrl = (
   cat: Category | undefined,
   _format?: "avif" | "webp",
@@ -92,23 +148,29 @@ export const getCategoryImageUrl = (
 ): string => {
   if (!cat) return DEFAULT_FALLBACK_IMAGE_URL;
 
+  const catMap = allCategories ? toCategoryMap(allCategories) : null;
+
+  // For subcategories under Senior Vaishnavas Vani, always inherit the depth-2 senior devotee's photo
+  const devoteeUrlPath = getSeniorVaishnavaDevoteeUrlPath(cat.url_path);
+  if (
+    devoteeUrlPath &&
+    String(cat.url_path || "").trim() !== devoteeUrlPath &&
+    catMap
+  ) {
+    const devoteeCat = findSeniorDevoteeCategory(cat, devoteeUrlPath, catMap);
+    const devoteeImg = resolveDirectCategoryImageUrl(devoteeCat);
+    if (!isDefaultCategoryArtwork(devoteeImg)) {
+      return devoteeImg as string;
+    }
+  }
+
   const direct = resolveDirectCategoryImageUrl(cat);
   if (!isDefaultCategoryArtwork(direct)) {
     return direct as string;
   }
 
   // Fallback to parent category artwork if allCategories lookup is provided
-  if (allCategories) {
-    let catMap: Map<number, Category>;
-    if (allCategories instanceof Map) {
-      catMap = allCategories;
-    } else if (Array.isArray(allCategories)) {
-      catMap = new Map(allCategories.map((c) => [Number(c.id), c]));
-    } else {
-      catMap = new Map(
-        Object.entries(allCategories).map(([k, v]) => [Number(k), v as Category]),
-      );
-    }
+  if (catMap) {
 
     // 1. Traverse ancestors using cat.path (e.g. "1016.318" -> [318, 1016])
     const pathStr = String(cat.path || "").trim();

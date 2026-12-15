@@ -1,11 +1,12 @@
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef } from "react";
-import type { EnrichedRecording } from "@/types";
+import type { Category, EnrichedRecording } from "@/types";
 import { RecordingCard } from "./recording-card";
 
 export interface RecordingCardsProps {
   sortedRecordings: EnrichedRecording[];
   viewMode?: "grid" | "list";
+  category?: Category;
 }
 
 const STAGGER_START_OFFSET = 10;
@@ -33,6 +34,7 @@ const handleRecordingKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
 export const RecordingCards = ({
   sortedRecordings,
   viewMode = "grid",
+  category,
 }: RecordingCardsProps) => {
   const searchParams = useSearchParams();
 
@@ -126,7 +128,7 @@ export const RecordingCards = ({
             }
           >
             <RecordingCard
-              {...{ rec, q, m, viewMode }}
+              {...{ rec, q, m, viewMode, category }}
               onKeyDown={handleRecordingKeyDown}
             />
           </div>
