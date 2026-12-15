@@ -85,8 +85,8 @@ export const GET = async (req: NextRequest) => {
     const folderId = await getOrCreateLmsFolder();
 
     const response = await drive.files.list({
-      q: `'${folderId}' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'`,
-      fields: "files(id, name, createdTime)",
+      q: `'${folderId}' in parents and trashed = false and mimeType contains 'image/'`,
+      fields: "files(id, name, mimeType, createdTime)",
       orderBy: "createdTime desc",
       pageSize: 100,
     });

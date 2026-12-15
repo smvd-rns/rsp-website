@@ -1,12 +1,15 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getLmsUserFromRequest, hasLmsRole } from "@/lib/lms-auth";
+import { ensurePackagesSchema } from "@/lib/lms-packages-schema";
 
 export const GET = async (req: NextRequest) => {
   const user = await getLmsUserFromRequest(req);
   if (!hasLmsRole(user, "admin")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
   }
+
+  await ensurePackagesSchema();
 
   const [summaryRes, txRes] = await Promise.all([
     query(`
@@ -18,10 +21,12 @@ export const GET = async (req: NextRequest) => {
     `),
     query(`
       SELECT p.*, u.name AS student_name, u.email AS student_email, u.phone AS student_phone,
-             c.title AS course_title, cp.code AS coupon_code
+             COALESCE(c.title, CASE WHEN pkg.id IS NOT NULL THEN pkg.title || ' (Bundle)' ELSE 'Course' END) AS course_title,
+             cp.code AS coupon_code
       FROM lms.lms_payments p
       JOIN rsp.users u ON u.id = p.user_id
-      JOIN lms.courses c ON c.id = p.course_id
+      LEFT JOIN lms.courses c ON c.id = p.course_id
+      LEFT JOIN lms.packages pkg ON pkg.id = p.package_id
       LEFT JOIN lms.coupons cp ON cp.id = p.coupon_id
       ORDER BY p.created_at DESC
       LIMIT 100

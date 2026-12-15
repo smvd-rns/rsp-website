@@ -4,6 +4,7 @@ import "@/app/lms-theme.css";
 import {
   BookOpen,
   CheckCircle2,
+  ChevronRight,
   GraduationCap,
   Layers,
   Search,
@@ -15,11 +16,12 @@ import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardFooter, CardHeader } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { LmsRole } from "@/lib/lms-auth";
+import { formatImageUrl } from "@/lib/lms-image-url";
 import type { LmsCourse } from "@/lib/lms-types";
 
 interface LmsMe {
@@ -33,11 +35,17 @@ interface LmsPackage {
   id: string;
   title: string;
   slug: string;
+  short_description?: string | null;
   description: string | null;
   thumbnail_url: string | null;
   price: string;
   original_price: string | null;
-  courses: { id: string; title: string; slug: string }[];
+  courses: {
+    id: string;
+    title: string;
+    slug: string;
+    thumbnail_url?: string | null;
+  }[];
 }
 
 export const CoursesCatalog = () => {
@@ -46,6 +54,7 @@ export const CoursesCatalog = () => {
   const [me, setMe] = useState<LmsMe | null>(null);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState("");
+  const [activeTab, setActiveTab] = useState<"courses" | "packages">("courses");
   const [levelFilter, setLevelFilter] = useState<string>("all");
   const [selectedCategory, setSelectedCategory] = useState<string>("all");
 
@@ -202,60 +211,111 @@ export const CoursesCatalog = () => {
     me?.lmsRole === "evaluator";
 
   return (
-    <div className="lms-theme mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">
-      <div className="mb-6 flex flex-col gap-3 sm:mb-7 sm:flex-row sm:items-center sm:justify-between">
+    <div className="lms-theme mx-auto w-full max-w-7xl px-4 py-4 sm:px-6 sm:py-8">
+      {/* Top-level Courses vs Packages & Bundles Switcher */}
+      <div className="mb-3.5 flex flex-col gap-2.5 sm:mb-5 sm:flex-row sm:items-center sm:justify-between sm:border-b sm:border-slate-200/80 sm:pb-4">
+        <div className="grid w-full grid-cols-2 rounded-xl border border-slate-200 bg-slate-100/80 p-1 sm:inline-flex sm:w-auto">
+          <button
+            type="button"
+            onClick={() => setActiveTab("courses")}
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition sm:px-4 sm:text-sm ${
+              activeTab === "courses"
+                ? "bg-white text-[#1A1B4B] shadow-sm"
+                : "text-slate-600 hover:text-[#1A1B4B]"
+            }`}
+          >
+            <BookOpen className="h-3.5 w-3.5 shrink-0 text-[#FF9F1C] sm:h-4 sm:w-4" />
+            <span>Courses</span>
+            {!loading && (
+              <span className="rounded-full bg-slate-100 px-1.5 py-0.5 text-[10px] font-bold text-slate-700 sm:px-2 sm:text-[11px]">
+                {courses.length}
+              </span>
+            )}
+          </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("packages")}
+            className={`inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg px-3 py-2 text-xs font-bold transition sm:px-4 sm:text-sm ${
+              activeTab === "packages"
+                ? "bg-white text-[#1A1B4B] shadow-sm"
+                : "text-slate-600 hover:text-[#1A1B4B]"
+            }`}
+          >
+            <Layers className="h-3.5 w-3.5 shrink-0 text-[#FF9F1C] sm:h-4 sm:w-4" />
+            <span className="sm:hidden">Packages</span>
+            <span className="hidden sm:inline">Packages & Bundles</span>
+            {!loading && (
+              <span className="rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-bold text-amber-800 sm:px-2 sm:text-[11px]">
+                {packages.length}
+              </span>
+            )}
+          </button>
+        </div>
+
+        {(me || canManage) && (
+          <div className="flex items-center justify-end gap-2">
+            {me && (
+              <Button
+                asChild
+                variant="outline"
+                size="sm"
+                className="hidden h-8 rounded-full border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50 sm:inline-flex"
+              >
+                <Link href="/dashboard">
+                  <BookOpen className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
+                  My Learning
+                </Link>
+              </Button>
+            )}
+            {canManage && (
+              <Link
+                href="/lms-admin"
+                className="lms-btn-gold !h-8 w-full justify-center !py-0 !px-3.5 !text-xs sm:w-auto"
+              >
+                <Settings className="h-3.5 w-3.5" />
+                LMS Admin
+              </Link>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* Search & Level Filters */}
+      <div className="mb-4 flex flex-col gap-2.5 sm:mb-7 sm:flex-row sm:items-center sm:justify-between">
         <div className="relative w-full sm:max-w-md">
           <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
-            placeholder="Search courses..."
+            placeholder={
+              activeTab === "packages" ? "Search packages & bundles..." : "Search courses..."
+            }
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             className="h-10 rounded-full border-slate-200 bg-white pl-10 text-sm shadow-2xs"
           />
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
-          {["all", "beginner", "intermediate", "advanced"].map((lvl) => (
-            <Button
-              key={lvl}
-              size="sm"
-              variant={levelFilter === lvl ? "default" : "outline"}
-              onClick={() => setLevelFilter(lvl)}
-              className={`h-8 rounded-full px-3.5 text-xs font-medium capitalize ${
-                levelFilter === lvl
-                  ? "bg-slate-900 text-white hover:bg-slate-800"
-                  : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
-              }`}
-            >
-              {lvl}
-            </Button>
-          ))}
-          {me && (
-            <Button
-              asChild
-              variant="outline"
-              size="sm"
-              className="h-8 rounded-full border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 hover:bg-slate-50"
-            >
-              <Link href="/dashboard">
-                <BookOpen className="mr-1.5 h-3.5 w-3.5 text-slate-500" />
-                My Learning
-              </Link>
-            </Button>
-          )}
-          {canManage && (
-            <Link
-              href="/lms-admin"
-              className="lms-btn-gold !h-8 !py-0 !px-3.5 !text-xs"
-            >
-              <Settings className="h-3.5 w-3.5" />
-              LMS Admin
-            </Link>
-          )}
-        </div>
+        {activeTab === "courses" && (
+          <div className="flex items-center gap-1.5 overflow-x-auto pb-0.5 sm:flex-wrap sm:gap-2 sm:overflow-visible sm:pb-0">
+            {["all", "beginner", "intermediate", "advanced"].map((lvl) => (
+              <Button
+                key={lvl}
+                size="sm"
+                variant={levelFilter === lvl ? "default" : "outline"}
+                onClick={() => setLevelFilter(lvl)}
+                className={`h-8 shrink-0 rounded-full px-3 text-[11px] font-medium capitalize sm:px-3.5 sm:text-xs ${
+                  levelFilter === lvl
+                    ? "bg-slate-900 text-white hover:bg-slate-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {lvl}
+              </Button>
+            ))}
+          </div>
+        )}
       </div>
 
-      {loading ? (
+      {activeTab === "packages" ? null : loading ? (
         <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {[1, 2, 3].map((i) => (
             <Card key={i} className="overflow-hidden">
@@ -325,95 +385,158 @@ export const CoursesCatalog = () => {
         </div>
       )}
 
-      {!loading && packages.length > 0 && (
-        <section className="space-y-4 pt-4">
-          <div className="flex items-center justify-between">
-            <div className="flex items-center gap-2">
-              <Layers className="h-5 w-5 text-primary" />
-              <h2 className="text-lg font-bold text-foreground sm:text-xl">
+      {!loading && activeTab === "packages" && (
+        packages.length === 0 ? (
+          <Card className="p-12 text-center">
+            <Layers className="mx-auto mb-3 h-8 w-8 text-muted-foreground" />
+            <h2 className="text-lg font-semibold text-foreground">No packages available yet</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {canManage
+                ? "Create and publish a package bundle in the LMS Admin panel."
+                : "Course bundles are being prepared and will appear here soon."}
+            </p>
+          </Card>
+        ) : (
+        <section className="space-y-5">
+          <div className="flex items-end justify-between gap-3 border-b border-slate-200/80 pb-2.5 sm:pb-3">
+            <div className="flex items-center gap-2.5">
+              <span className="h-5 w-1 rounded-full bg-gradient-to-b from-[#FF9F1C] to-[#EA580C] sm:h-6" />
+              <Layers className="h-5 w-5 text-[#FF9F1C]" />
+              <h2 className="font-serif text-[19px] font-bold tracking-tight text-[#1A1B4B] sm:text-[26px]">
                 Course Packages & Bundles
               </h2>
             </div>
-            <Badge variant="secondary" className="text-xs">
+            <Badge variant="secondary" className="text-xs font-semibold">
               {packages.length} {packages.length === 1 ? "bundle" : "bundles"}
             </Badge>
           </div>
-          <div className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-3">
-            {packages.map((pkg) => (
-              <Card
-                key={pkg.id}
-                className="flex flex-col overflow-hidden border-border/80 bg-card shadow-sm transition-shadow hover:shadow-md"
-              >
-                <CardHeader className="space-y-2 p-3 pb-2 sm:p-5 sm:pb-3">
-                  <div className="flex items-center justify-between gap-2">
-                    <Badge className="bg-amber-100 text-[10px] font-semibold text-amber-800 hover:bg-amber-100 sm:text-xs">
-                      <Layers className="mr-1 h-3 w-3" /> Bundle
-                    </Badge>
-                    <span className="text-[11px] font-medium text-muted-foreground sm:text-xs">
-                      {pkg.courses.length} {pkg.courses.length === 1 ? "course" : "courses"}
-                    </span>
-                  </div>
+          <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
+            {packages
+              .filter((pkg) => {
+                const q = search.trim().toLowerCase();
+                if (!q) return true;
+                return (
+                  pkg.title.toLowerCase().includes(q) ||
+                  (pkg.short_description ?? "").toLowerCase().includes(q) ||
+                  (pkg.description ?? "").toLowerCase().includes(q)
+                );
+              })
+              .map((pkg) => {
+              const priceNum = Number(pkg.price || 0);
+              const origNum = pkg.original_price ? Number(pkg.original_price) : 0;
+              const hasDiscount = origNum > priceNum;
+              const thumb = pkg.thumbnail_url ? formatImageUrl(pkg.thumbnail_url, 800) : "";
+
+              return (
+                <div
+                  key={pkg.id}
+                  className="group flex flex-col overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-[0_2px_12px_rgba(0,0,0,0.04)] transition-all duration-200 hover:-translate-y-0.5 hover:border-amber-300/80 hover:shadow-md sm:flex-row sm:items-stretch"
+                >
+                  {/* Thumbnail */}
                   <Link
                     href={`/courses/package/${pkg.slug}`}
-                    className="line-clamp-2 text-sm font-bold text-foreground hover:text-primary sm:text-lg"
+                    className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-[#FAF8F5] sm:aspect-auto sm:w-60"
                   >
-                    {pkg.title}
-                  </Link>
-                </CardHeader>
-                <CardContent className="flex-1 space-y-2 px-3 pb-3 pt-0 sm:px-5 sm:pb-4">
-                  {pkg.description && (
-                    <p className="line-clamp-2 text-xs text-muted-foreground sm:text-sm">
-                      {pkg.description}
-                    </p>
-                  )}
-                  {pkg.courses.length > 0 && (
-                    <div className="flex flex-wrap gap-1">
-                      {pkg.courses.slice(0, 3).map((c) => (
-                        <Badge
-                          key={c.id}
-                          variant="outline"
-                          className="max-w-full truncate text-[10px] font-normal sm:text-xs"
-                        >
-                          {c.title}
-                        </Badge>
-                      ))}
-                      {pkg.courses.length > 3 && (
-                        <Badge variant="outline" className="text-[10px] font-normal sm:text-xs">
-                          +{pkg.courses.length - 3} more
-                        </Badge>
-                      )}
-                    </div>
-                  )}
-                </CardContent>
-                <CardFooter className="flex items-center justify-between gap-2 border-t border-border/60 bg-muted/20 px-3 py-2.5 sm:px-5 sm:py-3">
-                  <div className="flex items-baseline gap-1 sm:gap-1.5">
-                    {Number(pkg.price) === 0 ? (
-                      <span className="text-xs font-bold text-primary sm:text-base">Free</span>
+                    {thumb ? (
+                      <img
+                        src={thumb}
+                        alt={pkg.title}
+                        referrerPolicy="no-referrer"
+                        className="h-full w-full object-contain transition-transform duration-300 group-hover:scale-105"
+                      />
                     ) : (
-                      <>
-                        <span className="text-xs font-bold text-foreground sm:text-base">
-                          ₹{pkg.price}
+                      <div className="flex h-full min-h-[160px] w-full flex-col items-center justify-center bg-gradient-to-br from-amber-50 to-orange-100/70 text-amber-700">
+                        <Layers className="mb-1.5 h-8 w-8 opacity-75" />
+                        <span className="text-[11px] font-bold uppercase tracking-wider opacity-75">
+                          Bundle
                         </span>
-                        {pkg.original_price && Number(pkg.original_price) > Number(pkg.price) && (
-                          <span className="text-[10px] text-muted-foreground line-through sm:text-xs">
-                            ₹{pkg.original_price}
-                          </span>
-                        )}
-                      </>
+                      </div>
                     )}
+                    {hasDiscount && (
+                      <span className="absolute left-3 top-3 rounded-full bg-[#FF9F1C] px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-[#1A1B4B] shadow-sm">
+                        Bundle Deal
+                      </span>
+                    )}
+                  </Link>
+
+                  {/* Body */}
+                  <div className="flex min-w-0 flex-1 flex-col p-4 sm:p-5">
+                    <div className="mb-2 flex flex-wrap items-center gap-2">
+                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-amber-600">
+                        Package Bundle
+                      </span>
+                      <span className="rounded bg-[#1A1B4B]/[0.07] px-2 py-0.5 text-[11px] font-bold text-[#1A1B4B]">
+                        {pkg.courses.length} {pkg.courses.length === 1 ? "Course" : "Courses"}
+                      </span>
+                    </div>
+
+                    <Link
+                      href={`/courses/package/${pkg.slug}`}
+                      className="line-clamp-2 text-base font-extrabold text-[#1A1B4B] transition-colors hover:text-amber-600 sm:text-lg"
+                    >
+                      {pkg.title}
+                    </Link>
+
+                    {(pkg.short_description || pkg.description) && (
+                      <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-[#6B7280] sm:text-sm">
+                        {pkg.short_description || pkg.description}
+                      </p>
+                    )}
+
+                    {pkg.courses.length > 0 && (
+                      <div className="mt-3 space-y-1.5">
+                        <div className="text-[10px] font-bold uppercase tracking-wider text-[#1A1B4B]/70">
+                          Included Courses:
+                        </div>
+                        {pkg.courses.slice(0, 3).map((c) => (
+                          <div
+                            key={c.id}
+                            className="flex min-w-0 items-center gap-1.5 text-xs text-[#4B5563]"
+                          >
+                            <CheckCircle2 className="h-3.5 w-3.5 shrink-0 text-[#10B981]" />
+                            <span className="truncate">{c.title}</span>
+                          </div>
+                        ))}
+                        {pkg.courses.length > 3 && (
+                          <div className="pl-5 text-[11px] font-semibold text-amber-600">
+                            + {pkg.courses.length - 3} more courses
+                          </div>
+                        )}
+                      </div>
+                    )}
+
+                    <div className="mt-auto flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3.5 mt-4">
+                      <div className="flex items-baseline gap-2">
+                        {priceNum === 0 ? (
+                          <span className="text-lg font-extrabold text-emerald-600">Free</span>
+                        ) : (
+                          <>
+                            <span className="text-lg font-extrabold text-[#1A1B4B]">
+                              ₹{priceNum.toLocaleString("en-IN")}
+                            </span>
+                            {hasDiscount && (
+                              <span className="text-xs text-[#9CA3AF] line-through">
+                                ₹{origNum.toLocaleString("en-IN")}
+                              </span>
+                            )}
+                          </>
+                        )}
+                      </div>
+
+                      <Link
+                        href={`/courses/package/${pkg.slug}`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-lg bg-[#FF9F1C] px-3.5 py-2 text-xs font-bold text-[#1A1B4B] shadow-sm transition hover:bg-[#f5930e]"
+                      >
+                        View Bundle <ChevronRight className="h-3.5 w-3.5" />
+                      </Link>
+                    </div>
                   </div>
-                  <Button
-                    asChild
-                    size="sm"
-                    className="h-7 px-2.5 text-[11px] sm:h-9 sm:px-3 sm:text-sm"
-                  >
-                    <Link href={`/courses/package/${pkg.slug}`}>View Bundle</Link>
-                  </Button>
-                </CardFooter>
-              </Card>
-            ))}
+                </div>
+              );
+            })}
           </div>
         </section>
+        )
       )}
     </div>
   );

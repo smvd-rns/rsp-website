@@ -874,7 +874,7 @@ export default function SpecialCourseLanding({
           </p>
         )}
         {p.showStats && (
-          <div style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', justifyContent: p.align === 'center' ? 'center' : 'flex-start', marginBottom: '32px' }}>
+          <div className="special-hero-stats" style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', justifyContent: p.align === 'center' ? 'center' : 'flex-start', marginBottom: '32px' }}>
             {[
               { icon: <Users size={14}/>, label: `${p.studentsCount || '5,000'}+ Students` },
               { icon: <Star size={14} fill="#FF9F1C" color="#FF9F1C"/>, label: `${p.rating || '4.9'} Rating` },
@@ -887,7 +887,7 @@ export default function SpecialCourseLanding({
           </div>
         )}
         {p.ctaText && (
-          <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: p.align === 'center' ? 'center' : 'flex-start' }}>
+          <div className="special-hero-cta" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: p.align === 'center' ? 'center' : 'flex-start' }}>
             <button
               onClick={onEnroll}
               disabled={enrolling}
@@ -905,17 +905,17 @@ export default function SpecialCourseLanding({
       </>
     );
     return (
-      <div key={block.id} style={{ ...bgStyle, padding: `${p.paddingY || 80}px 24px`, position: 'relative', overflow: 'visible' }}>
+      <div key={block.id} className="special-hero-block" style={{ ...bgStyle, padding: `${p.paddingY || 80}px 24px`, position: 'relative', overflow: 'visible' }}>
         {p.backgroundImage && (
           <div style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${p.overlayOpacity ?? 0.5})`, overflow: 'hidden', pointerEvents: 'none' }} />
         )}
         <div style={{ maxWidth: '1100px', margin: '0 auto', position: 'relative' }}>
           {isSplit ? (
-            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '40px', alignItems: 'center' }} className="special-two-col">
-              <div>
+            <div style={{ display: 'grid', gridTemplateColumns: '1.2fr 0.8fr', gap: '40px', alignItems: 'center' }} className="special-two-col special-hero-split">
+              <div className="special-hero-text">
                 {renderTextContent()}
               </div>
-              <div style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
+              <div className="special-hero-media" style={{ display: 'flex', justifyContent: 'center', width: '100%' }}>
                 {p.rightAssetType === 'image' && p.rightImage && (() => {
                   const errorKey = `${block.id}-hero-right`;
                   if (imageErrors[errorKey]) {
@@ -976,6 +976,15 @@ export default function SpecialCourseLanding({
             </div>
           ) : (
             <div style={{ maxWidth: '900px', margin: '0 auto', textAlign: p.align || 'left' }}>
+              {!p.backgroundImage && course.thumbnail_url && (
+                <div className="special-mobile-hero-thumb">
+                  <img
+                    src={formatImageUrl(course.thumbnail_url)}
+                    alt={p.title || course.title || ''}
+                    referrerPolicy="no-referrer"
+                  />
+                </div>
+              )}
               {renderTextContent()}
             </div>
           )}
@@ -991,7 +1000,7 @@ export default function SpecialCourseLanding({
     const border = p.border || 'none';
     const boxShadow = p.boxShadow || 'none';
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding, borderRadius, border, boxShadow, flex: isNested ? 1 : undefined, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
+      <div key={block.id} className={isNested ? 'special-nested-block' : 'special-section'} style={{ background: p.background || '#fff', padding, borderRadius, border, boxShadow, flex: isNested ? 1 : undefined, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
         <div style={{ maxWidth: p.maxWidth || '800px', margin: '0 auto', textAlign: p.align || 'left', width: '100%' }}>
           {p.eyebrow && (
             <p style={{ fontSize: '12px', fontWeight: '800', color: '#FF9F1C', textTransform: 'uppercase', letterSpacing: '2px', marginBottom: '8px' }}>
@@ -1022,7 +1031,7 @@ export default function SpecialCourseLanding({
     const border = p.border || 'none';
     const boxShadow = p.boxShadow || 'none';
     return (
-      <div key={block.id} style={{ background: p.background || '#0F0F0F', padding, borderRadius, border, boxShadow, flex: isNested ? 1 : undefined, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
+      <div key={block.id} className={isNested ? 'special-nested-block' : 'special-section'} style={{ background: p.background || '#0F0F0F', padding, borderRadius, border, boxShadow, flex: isNested ? 1 : undefined, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
         <div style={{ maxWidth: '860px', margin: '0 auto', width: '100%' }}>
           {p.title && (
             <h2 style={{ fontSize: isNested ? '20px' : '28px', fontWeight: '800', color: '#fff', marginBottom: '24px', textAlign: 'center', fontFamily: 'Outfit, sans-serif' }}>
@@ -1065,7 +1074,7 @@ export default function SpecialCourseLanding({
     }
 
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding, flex: isNested ? 1 : undefined, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
+      <div key={block.id} className={isNested ? 'special-nested-block' : 'special-section'} style={{ background: p.background || '#fff', padding, flex: isNested ? 1 : undefined, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', justifyContent: 'flex-start' }}>
         <div style={{ maxWidth: p.maxWidth || '900px', margin: '0 auto', textAlign: 'center', width: '100%' }}>
           <img
             src={formatImageUrl(p.src)}
@@ -1087,10 +1096,10 @@ export default function SpecialCourseLanding({
     const cols = p.columns || 3;
 
     return (
-      <div key={block.id} style={{ background: p.background || '#F8F9FE', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#F8F9FE', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
           {p.heading && (
-            <div style={{ textAlign: 'center', marginBottom: '40px' }}>
+            <div className="special-section-head" style={{ textAlign: 'center', marginBottom: '40px' }}>
               {p.eyebrow && <p style={{ fontSize: '12px', fontWeight: '800', color: '#FF9F1C', textTransform: 'uppercase', letterSpacing: '2px', marginBottom: '8px' }}>{animText(p.eyebrow, block)}</p>}
               <h2 style={{ fontSize: '32px', fontWeight: '800', color: p.headingColor || '#1A1B4B', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>
               {p.subheading && <p style={{ fontSize: '16px', color: '#6B7280', marginTop: '10px', maxWidth: '560px', margin: '10px auto 0' }}>{animText(p.subheading, block)}</p>}
@@ -1110,9 +1119,9 @@ export default function SpecialCourseLanding({
                 alignItems: p.iconPosition === 'top' ? 'flex-start' : 'flex-start',
                 transition: 'transform 0.2s, box-shadow 0.2s',
               }}
-              className="feature-card-hover">
+              className="feature-card-hover special-feature-card">
                 {feat.icon && (
-                  <div style={{ fontSize: '28px', flexShrink: 0, width: '52px', height: '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${p.accentColor || '#FF9F1C'}18`, borderRadius: '12px' }}>
+                  <div className="special-feature-icon" style={{ fontSize: '28px', flexShrink: 0, width: '52px', height: '52px', display: 'flex', alignItems: 'center', justifyContent: 'center', background: `${p.accentColor || '#FF9F1C'}18`, borderRadius: '12px' }}>
                     {feat.icon}
                   </div>
                 )}
@@ -1132,7 +1141,7 @@ export default function SpecialCourseLanding({
     const p = block.props;
     const items = p.items || [];
     return (
-      <div key={block.id} style={{ background: p.background || '#1A1B4B', padding: `${p.paddingY || 48}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#1A1B4B', padding: `${p.paddingY || 48}px 24px` }}>
         <div className="special-stats" style={{ maxWidth: '900px', margin: '0 auto', display: 'grid', gridTemplateColumns: `repeat(${items.length || 4}, 1fr)`, gap: '24px', textAlign: 'center' }}>
           {items.map((item, i) => (
             <div key={i}>
@@ -1156,12 +1165,12 @@ export default function SpecialCourseLanding({
     const current = items[activeTestimonial % items.length];
 
     return (
-      <div key={block.id} style={{ background: p.background || '#F0F2F5', padding: `${p.paddingY || 64}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#F0F2F5', padding: `${p.paddingY || 64}px 24px` }}>
         <div style={{ maxWidth: '800px', margin: '0 auto', textAlign: 'center' }}>
           {p.heading && (
             <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '40px', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>
           )}
-          <div style={{ background: '#fff', borderRadius: '20px', padding: '40px', boxShadow: '0 8px 32px rgba(0,0,0,0.08)', position: 'relative' }}>
+          <div className="special-card-pad" style={{ background: '#fff', borderRadius: '20px', padding: '40px', boxShadow: '0 8px 32px rgba(0,0,0,0.08)', position: 'relative' }}>
             <Quote size={40} style={{ color: '#FF9F1C', opacity: 0.15, position: 'absolute', top: '24px', left: '24px' }} />
             {current.avatar ? (
               <img src={formatImageUrl(current.avatar)} alt={current.name} style={{ width: '72px', height: '72px', borderRadius: '50%', objectFit: 'cover', margin: '0 auto 16px', display: 'block', border: '3px solid #FF9F1C' }} />
@@ -1203,7 +1212,7 @@ export default function SpecialCourseLanding({
     const p = block.props;
     const items = p.items || [];
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '760px', margin: '0 auto' }}>
           {p.heading && (
             <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '32px', textAlign: 'center', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>
@@ -1234,7 +1243,7 @@ export default function SpecialCourseLanding({
   function renderInstructor(block) {
     const p = block.props;
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '800px', margin: '0 auto' }}>
           {p.heading && (
             <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '32px', textAlign: 'center', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>
@@ -1271,7 +1280,7 @@ export default function SpecialCourseLanding({
     if (!modules.length) return null;
 
     return (
-      <div key={block.id} style={{ background: p.background || '#F8F9FE', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#F8F9FE', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '800px', margin: '0 auto' }}>
           {p.heading && (
             <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '8px', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>
@@ -1282,14 +1291,15 @@ export default function SpecialCourseLanding({
               <div key={mod.id} style={{ border: '1.5px solid #E5E7EB', borderRadius: '12px', overflow: 'hidden', background: '#fff' }}>
                 <button
                   onClick={() => setExpandedModules(prev => ({ ...prev, [mod.id]: !prev[mod.id] }))}
-                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', width: '100%', background: '#F9FAFB', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left' }}
+                  className="special-curriculum-btn"
+                  style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '16px 20px', width: '100%', background: '#F9FAFB', border: 'none', cursor: 'pointer', fontFamily: 'inherit', textAlign: 'left', gap: '10px' }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '11px', fontWeight: '800', color: '#FF9F1C', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Module {mi + 1}</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '10px', flexWrap: 'wrap', minWidth: 0 }}>
+                    <span style={{ fontSize: '11px', fontWeight: '800', color: '#FF9F1C', textTransform: 'uppercase', letterSpacing: '0.5px', flexShrink: 0 }}>Module {mi + 1}</span>
                     <span style={{ fontSize: '14px', fontWeight: '700', color: '#1A1B4B' }}>{animText(mod.title, block)}</span>
                   </div>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '12px' }}>
-                    <span style={{ fontSize: '12px', color: '#9CA3AF' }}>{mod.lessons?.length || 0} lessons</span>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexShrink: 0 }}>
+                    <span style={{ fontSize: '12px', color: '#9CA3AF', whiteSpace: 'nowrap' }}>{mod.lessons?.length || 0} lessons</span>
                     {expandedModules[mod.id] ? <ChevronUp size={16} color="#6B7280" /> : <ChevronDown size={16} color="#6B7280" />}
                   </div>
                 </button>
@@ -1326,15 +1336,15 @@ export default function SpecialCourseLanding({
   function renderEnrollCard(block) {
     const p = block.props;
     return (
-      <div key={block.id} style={{ background: p.background || '#F0F2F5', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#F0F2F5', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '560px', margin: '0 auto', background: '#fff', borderRadius: '24px', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.12)', border: '1px solid rgba(0,0,0,0.04)' }}>
           {p.headerBg && (
-            <div style={{ background: p.headerBg || '#1A1B4B', padding: '28px 32px', textAlign: 'center' }}>
+            <div className="special-card-pad" style={{ background: p.headerBg || '#1A1B4B', padding: '28px 32px', textAlign: 'center' }}>
               {p.headerTitle && <h3 style={{ color: '#fff', fontSize: '22px', fontWeight: '800', fontFamily: 'Outfit, sans-serif', margin: 0 }}>{animText(p.headerTitle, block)}</h3>}
               {p.headerSubtitle && <p style={{ color: 'rgba(255,255,255,0.7)', fontSize: '14px', margin: '6px 0 0' }}>{animText(p.headerSubtitle, block)}</p>}
             </div>
           )}
-          <div style={{ padding: '32px' }}>
+          <div className="special-card-pad" style={{ padding: '32px' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', marginBottom: '8px' }}>
               <span style={{ fontSize: '38px', fontWeight: '900', color: '#1A1B4B', fontFamily: 'Outfit, sans-serif' }}>
                 {displayPrice === 0 ? 'Free' : `₹${Number(displayPrice).toLocaleString('en-IN')}`}
@@ -1403,7 +1413,7 @@ export default function SpecialCourseLanding({
       { label: 'Secs', value: t.secs },
     ];
     return (
-      <div key={block.id} style={{ background: p.background || '#1A1B4B', padding: `${p.paddingY || 48}px 24px`, textAlign: 'center' }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#1A1B4B', padding: `${p.paddingY || 48}px 24px`, textAlign: 'center' }}>
         {p.heading && <h2 style={{ fontSize: '24px', fontWeight: '800', color: '#fff', marginBottom: '8px', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>}
         {p.subheading && <p style={{ color: 'rgba(255,255,255,0.7)', marginBottom: '28px', fontSize: '15px' }}>{animText(p.subheading, block)}</p>}
         {t.done ? (
@@ -1504,7 +1514,7 @@ export default function SpecialCourseLanding({
     const gridCols = p.leftWidth && p.leftWidth.includes(' ') ? p.leftWidth : `${p.leftWidth || '1fr'} ${p.rightWidth || '1fr'}`;
 
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto', display: 'grid', gridTemplateColumns: gridCols, gap: `${p.gap || 40}px`, alignItems: 'center' }} className="special-two-col">
           <div>
             {renderColumnContent(lType, 'left')}
@@ -1529,7 +1539,7 @@ export default function SpecialCourseLanding({
   function renderCta(block) {
     const p = block.props;
     return (
-      <div key={block.id} style={{ background: p.background || 'linear-gradient(135deg, #1A1B4B, #2D1B69)', padding: `${p.paddingY || 64}px 24px`, textAlign: 'center' }}>
+      <div key={block.id} className="special-section special-cta-block" style={{ background: p.background || 'linear-gradient(135deg, #1A1B4B, #2D1B69)', padding: `${p.paddingY || 64}px 24px`, textAlign: 'center' }}>
         {p.heading && <h2 style={{ fontSize: '32px', fontWeight: '900', color: '#fff', marginBottom: '12px', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>}
         {p.subheading && <p style={{ fontSize: '16px', color: 'rgba(255,255,255,0.75)', marginBottom: '32px', maxWidth: '560px', margin: '0 auto 32px' }}>{animText(p.subheading, block)}</p>}
         <button onClick={onEnroll} disabled={enrolling} style={{ background: p.btnColor || '#FF9F1C', color: p.btnTextColor || '#1A1B4B', border: 'none', borderRadius: '14px', padding: '18px 48px', fontSize: '18px', fontWeight: '900', cursor: 'pointer', fontFamily: 'Outfit, sans-serif', boxShadow: '0 8px 24px rgba(255,159,28,0.4)', transition: 'transform 0.15s' }}>
@@ -1589,7 +1599,7 @@ export default function SpecialCourseLanding({
     const border = p.border || 'none';
     const boxShadow = p.boxShadow || 'none';
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding, borderRadius, border, boxShadow, height: isNested ? '100%' : undefined, boxSizing: 'border-box', display: isNested ? 'flex' : undefined, flexDirection: isNested ? 'column' : undefined, justifyContent: isNested ? 'center' : undefined }}>
+      <div key={block.id} className={isNested ? 'special-nested-block' : 'special-section'} style={{ background: p.background || '#fff', padding, borderRadius, border, boxShadow, height: isNested ? '100%' : undefined, boxSizing: 'border-box', display: isNested ? 'flex' : undefined, flexDirection: isNested ? 'column' : undefined, justifyContent: isNested ? 'center' : undefined }}>
         <div 
           style={{ maxWidth: p.maxWidth || '900px', margin: '0 auto', textAlign: p.align || 'left', color: p.textColor || '#1f2937', width: '100%' }}
           dangerouslySetInnerHTML={{ __html: p.content || '' }}
@@ -1646,7 +1656,7 @@ export default function SpecialCourseLanding({
   function renderThreeColumn(block) {
     const p = block.props;
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto', display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: `${p.gap || 24}px` }} className="special-two-col">
           {[1, 2, 3].map(n => {
             const heading = p[`col${n}Heading`];
@@ -1674,8 +1684,8 @@ export default function SpecialCourseLanding({
   function renderFourColumn(block) {
     const p = block.props;
     return (
-      <div key={block.id} style={{ background: p.background || '#fafafa', padding: `${p.paddingY || 50}px 24px` }}>
-        <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: `${p.gap || 16}px` }} className="special-stats">
+      <div key={block.id} className="special-section" style={{ background: p.background || '#fafafa', padding: `${p.paddingY || 50}px 24px` }}>
+        <div style={{ maxWidth: '1100px', margin: '0 auto', display: 'grid', gridTemplateColumns: 'repeat(4, 1fr)', gap: `${p.gap || 16}px` }} className="special-four-col">
           {[1, 2, 3, 4].map(n => {
             const title = p[`col${n}Title`];
             const text = p[`col${n}Text`];
@@ -1694,7 +1704,7 @@ export default function SpecialCourseLanding({
   function renderGallery(block) {
     const p = block.props;
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding: `${p.paddingY || 48}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#fff', padding: `${p.paddingY || 48}px 24px` }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
           {p.title && <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '24px', textAlign: 'center', fontFamily: 'Outfit, sans-serif' }}>{animText(p.title, block)}</h2>}
           <div style={{ display: 'grid', gridTemplateColumns: `repeat(${p.columns || 3}, 1fr)`, gap: '16px' }} className="special-two-col">
@@ -1721,10 +1731,10 @@ export default function SpecialCourseLanding({
   function renderTeamCards(block) {
     const p = block.props;
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#fff', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
           {p.heading && <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '32px', textAlign: 'center', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>}
-          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${(p.items || []).length || 3}, 1fr)`, gap: '24px' }} className="special-instructor-card">
+          <div style={{ display: 'grid', gridTemplateColumns: `repeat(${(p.items || []).length || 3}, 1fr)`, gap: '24px' }} className="special-team-grid">
             {(p.items || []).map((item, i) => (
               <div key={i} style={{ background: '#F8F9FE', border: '1px solid rgba(26,27,75,0.06)', borderRadius: '16px', padding: '24px', textAlign: 'center' }}>
                 {item.avatar ? (
@@ -1748,7 +1758,7 @@ export default function SpecialCourseLanding({
   function renderTimeline(block) {
     const p = block.props;
     return (
-      <div key={block.id} style={{ background: p.background || '#fafafa', padding: `${p.paddingY || 60}px 24px` }}>
+      <div key={block.id} className="special-section" style={{ background: p.background || '#fafafa', padding: `${p.paddingY || 60}px 24px` }}>
         <div style={{ maxWidth: '800px', margin: '0 auto' }}>
           {p.heading && <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '32px', textAlign: 'center', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '20px', position: 'relative' }}>
@@ -1777,7 +1787,7 @@ export default function SpecialCourseLanding({
     const border = p.border || 'none';
     const boxShadow = p.boxShadow || 'none';
     return (
-      <div key={block.id} style={{ background: p.background || '#fff', padding, borderRadius, border, boxShadow, height: isNested ? '100%' : undefined, boxSizing: 'border-box' }}>
+      <div key={block.id} className={isNested ? 'special-nested-block' : 'special-section'} style={{ background: p.background || '#fff', padding, borderRadius, border, boxShadow, height: isNested ? '100%' : undefined, boxSizing: 'border-box' }}>
         <div style={{ maxWidth: '760px', margin: '0 auto', width: '100%' }}>
           {p.heading && (
             <h2 style={{ fontSize: isNested ? '22px' : '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '24px', textAlign: 'center', fontFamily: 'Outfit, sans-serif' }}>{animText(p.heading, block)}</h2>
@@ -1878,7 +1888,7 @@ export default function SpecialCourseLanding({
     const currentSlide = slides[activeIndex] || {};
 
     return (
-      <section key={block.id} style={{
+      <section key={block.id} className="special-section" style={{
         position: 'relative',
         background: p.background || '#ffffff',
         padding: `${p.paddingY || 40}px 24px`,
@@ -1886,7 +1896,7 @@ export default function SpecialCourseLanding({
         boxSizing: 'border-box'
       }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto', position: 'relative' }}>
-          <div style={{
+          <div className="special-slider-box" style={{
             position: 'relative',
             width: '100%',
             height: p.height ? `${p.height}px` : '400px',
@@ -2004,7 +2014,7 @@ export default function SpecialCourseLanding({
           }}>
             <ChevronLeft size={24} />
           </button>
-          <div style={{ width: '100%', height: '500px', overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.3)', background: '#1A1B4B', position: 'relative' }}>
+          <div className="special-hero-slides-box" style={{ width: '100%', height: '500px', overflow: 'hidden', boxShadow: '0 8px 30px rgba(0,0,0,0.3)', background: '#1A1B4B', position: 'relative' }}>
             <img src={formatImageUrl(posterImages[activeIndex])} alt="" style={{
               width: '100%', height: '100%', objectFit: 'cover', filter: 'blur(15px) brightness(0.6)', transform: 'scale(1.1)', position: 'absolute', top: 0, left: 0, zIndex: 1
             }} />
@@ -2153,9 +2163,9 @@ export default function SpecialCourseLanding({
     const paddingY = p.paddingY || 60;
 
     return (
-      <section key={block.id} style={{ background: background, padding: `${paddingY}px 24px`, fontFamily: 'Outfit, sans-serif' }}>
+      <section key={block.id} className="special-section" style={{ background: background, padding: `${paddingY}px 24px`, fontFamily: 'Outfit, sans-serif' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', width: '100%' }}>
-          <div style={{ background: '#fff', borderRadius: '24px', border: '1px solid rgba(26,27,75,0.08)', padding: '40px', boxShadow: '0 10px 30px rgba(0,0,0,0.02)' }}>
+          <div className="special-card-pad" style={{ background: '#fff', borderRadius: '24px', border: '1px solid rgba(26,27,75,0.08)', padding: '40px', boxShadow: '0 10px 30px rgba(0,0,0,0.02)' }}>
             <h2 style={{ fontSize: '28px', fontWeight: '800', color: '#1A1B4B', marginBottom: '8px', textAlign: 'center' }}>{animText(heading, block)}</h2>
             <p style={{ color: '#6B7280', fontSize: '15px', textAlign: 'center', marginBottom: '32px' }}>
               {animText(subLabel, block)}
@@ -2241,7 +2251,7 @@ export default function SpecialCourseLanding({
     const courseSlug = slug || course?.slug;
     if (!courseSlug) return null;
     return (
-      <section style={{ background: p.background || '#ffffff', padding: `${p.paddingY ?? 48}px 20px` }}>
+      <section className="special-section" style={{ background: p.background || '#ffffff', padding: `${p.paddingY ?? 48}px 20px` }}>
         <div style={{ maxWidth: '1000px', margin: '0 auto' }}>
           <CourseReviews slug={courseSlug} isEnrolled={Boolean(isEnrolled)} />
         </div>
@@ -2502,8 +2512,8 @@ export default function SpecialCourseLanding({
       <div style={{ minHeight: '100vh' }}>
         {/* Back link — outside layout canvas so floating coords match the editor */}
         {slug !== '/' && (
-          <div style={{ background: '#1A1B4B', padding: '12px 24px' }}>
-            <Link href="/courses" prefetch={false} style={{ color: 'rgba(255,255,255,0.5)', fontSize: '13px', textDecoration: 'none' }}>← All Courses</Link>
+          <div className="special-back-bar" style={{ background: '#1A1B4B', padding: '12px 24px' }}>
+            <Link href="/courses" prefetch={false} style={{ color: 'rgba(255,255,255,0.65)', fontSize: '13px', fontWeight: '600', textDecoration: 'none' }}>← All Courses</Link>
           </div>
         )}
 
@@ -2529,39 +2539,178 @@ export default function SpecialCourseLanding({
           transform: translateY(-3px);
           box-shadow: 0 8px 28px rgba(0,0,0,0.1) !important;
         }
-        @media (max-width: 700px) {
-          .special-two-col { grid-template-columns: 1fr !important; gap: 24px !important; }
-          .special-features { grid-template-columns: 1fr !important; }
-          .special-stats { grid-template-columns: repeat(4, 1fr) !important; gap: 8px !important; }
-          .special-stats > div > div:first-child { font-size: 20px !important; }
-          .special-stats > div > div:last-child { font-size: 10px !important; margin-top: 4px !important; }
-          
-          .special-row { flex-direction: column !important; }
+        .special-mobile-hero-thumb {
+          display: none;
+        }
+        @media (max-width: 768px) {
+          .special-back-bar {
+            padding: 8px 16px !important;
+          }
+          .special-hero-block {
+            padding: 20px 16px 28px !important;
+          }
+          .special-hero-split {
+            gap: 20px !important;
+          }
+          .special-hero-media {
+            order: -1;
+          }
+          .special-hero-media img {
+            height: auto !important;
+            max-height: 240px !important;
+            max-width: 100% !important;
+            object-fit: contain !important;
+            background: rgba(255,255,255,0.04);
+            border-radius: 12px !important;
+          }
+          .special-mobile-hero-thumb {
+            display: block;
+            margin-bottom: 16px;
+            border-radius: 12px;
+            overflow: hidden;
+            background: rgba(255,255,255,0.04);
+            border: 1px solid rgba(255,255,255,0.1);
+          }
+          .special-mobile-hero-thumb img {
+            width: 100%;
+            max-height: 230px;
+            object-fit: contain;
+            display: block;
+          }
+          .special-hero-block h1 {
+            font-size: 26px !important;
+            line-height: 1.18 !important;
+            margin-bottom: 10px !important;
+          }
+          .special-hero-block p {
+            font-size: 14px !important;
+            line-height: 1.5 !important;
+            margin-bottom: 16px !important;
+          }
+          .special-hero-stats {
+            gap: 10px 16px !important;
+            margin-bottom: 18px !important;
+          }
+          .special-hero-stats > span {
+            font-size: 12px !important;
+          }
+          .special-hero-cta {
+            flex-direction: column !important;
+            gap: 10px !important;
+          }
+          .special-hero-cta button {
+            width: 100% !important;
+            padding: 12px 20px !important;
+            font-size: 14px !important;
+          }
+
+          .special-section {
+            padding: 28px 16px !important;
+          }
+          .special-nested-block {
+            padding: 16px !important;
+          }
+          .special-section h2 {
+            font-size: 22px !important;
+            line-height: 1.25 !important;
+            margin-bottom: 14px !important;
+          }
+          .special-section-head {
+            margin-bottom: 20px !important;
+          }
+          .special-section-head p {
+            font-size: 13px !important;
+          }
+          .special-card-pad {
+            padding: 20px 16px !important;
+            border-radius: 16px !important;
+          }
+
+          .special-two-col {
+            grid-template-columns: 1fr !important;
+            gap: 20px !important;
+          }
+          .special-two-col img {
+            height: auto !important;
+            max-height: 250px !important;
+            object-fit: contain !important;
+          }
+          .special-features {
+            grid-template-columns: 1fr !important;
+            gap: 12px !important;
+          }
+          .special-feature-card {
+            padding: 16px !important;
+            gap: 12px !important;
+            border-radius: 12px !important;
+          }
+          .special-feature-icon {
+            width: 40px !important;
+            height: 40px !important;
+            font-size: 20px !important;
+            border-radius: 10px !important;
+          }
+          .special-four-col {
+            grid-template-columns: 1fr !important;
+            gap: 12px !important;
+          }
+          .special-team-grid {
+            grid-template-columns: 1fr !important;
+            gap: 14px !important;
+          }
+          .special-stats {
+            grid-template-columns: repeat(2, 1fr) !important;
+            gap: 12px !important;
+          }
+          .special-stats > div > div:first-child { font-size: 24px !important; }
+          .special-stats > div > div:last-child { font-size: 11px !important; margin-top: 4px !important; }
+
+          .special-row { flex-direction: column !important; gap: 12px !important; }
           .special-row > div { flex: 0 0 100% !important; width: 100% !important; }
-          
+
+          .special-curriculum-btn {
+            padding: 12px 14px !important;
+          }
+          .special-slider-box {
+            height: 220px !important;
+          }
+          .special-hero-slides-box {
+            height: 240px !important;
+          }
+          .special-cta-block button {
+            width: 100% !important;
+            padding: 14px 24px !important;
+            font-size: 15px !important;
+          }
+
           /* Instructor mobile responsiveness */
           .special-instructor-card {
             flex-direction: column !important;
             align-items: center !important;
             text-align: center !important;
-            padding: 24px !important;
+            padding: 20px 16px !important;
+            gap: 16px !important;
           }
           .special-instructor-card > div {
             display: flex;
             flex-direction: column;
             align-items: center;
           }
-          
+          .special-instructor-card img {
+            width: 80px !important;
+            height: 80px !important;
+          }
+
           /* Countdown timer mobile responsiveness */
           .special-countdown {
-            gap: 10px !important;
+            gap: 8px !important;
           }
           .special-countdown-unit {
-            padding: 12px 16px !important;
-            min-width: 65px !important;
+            padding: 10px 14px !important;
+            min-width: 62px !important;
           }
           .special-countdown-unit > div:first-child {
-            fontSize: 28px !important;
+            font-size: 26px !important;
           }
         }
       `}</style>

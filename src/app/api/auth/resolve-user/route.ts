@@ -1,8 +1,18 @@
 import { type NextRequest, NextResponse } from "next/server";
+import { getSessionFromRequest } from "@/lib/auth-server";
 import pool from "@/lib/db";
 
 export async function POST(request: NextRequest) {
   try {
+    const session = await getSessionFromRequest(request);
+    const role = Number(session?.role || 0);
+    if (!session || (role !== 1 && role !== 8)) {
+      return NextResponse.json(
+        { error: "Unauthorized: Admin access required" },
+        { status: 403 },
+      );
+    }
+
     const { identifier } = await request.json();
     if (!identifier || typeof identifier !== "string") {
       return NextResponse.json({ error: "Identifier required" }, { status: 400 });

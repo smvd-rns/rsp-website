@@ -1,5 +1,6 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { FEATURE_FLAGS } from "@/constants";
+import { getSessionFromRequest } from "@/lib/auth-server";
 import { axiomLogger, withApiLogging } from "@/lib/axiom-logger";
 import { isFeatureFlagEnabled } from "@/lib/feature-flags-service";
 import { generateM2MToken } from "@/lib/jwt";
@@ -15,12 +16,20 @@ export const POST = withApiLogging(
   "/api/queries/upload-session",
   async (req: NextRequest) => {
     try {
+      const session = await getSessionFromRequest(req);
+      if (!session?.userId) {
+        return NextResponse.json(
+          { error: "Please sign in to upload attachments." },
+          { status: 401 },
+        );
+      }
+
       const body = await req.json();
-      const { fileName, mimeType, fileSize, origin, userId } = body;
+      const { fileName, mimeType, fileSize, origin } = body;
 
       const allowed = await isFeatureFlagEnabled(
         FEATURE_FLAGS.QUERY_FILE_UPLOADS,
-        userId,
+        session.userId,
       );
       if (!allowed) {
         return NextResponse.json(

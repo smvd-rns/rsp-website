@@ -97,40 +97,40 @@ export function Header() {
       {isCoursesArea && !isCoursePlayer && (
         <nav
           aria-label="Courses Navigation"
-          className="flex items-center gap-1.5 border-t border-white/15 bg-black/10 px-3 py-1.5 text-[11px] font-semibold md:hidden"
+          className="grid grid-cols-3 gap-1.5 border-t border-white/15 bg-black/10 px-3 py-1.5 text-[11px] font-semibold md:hidden"
         >
           <Link
             href="/courses"
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors",
+              "inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1 transition-colors",
               pathname === "/courses"
-                ? "bg-white text-orange-700 font-bold"
+                ? "bg-white text-orange-700 font-bold shadow-xs"
                 : "text-white/90 hover:bg-white/15"
             )}
           >
-            <GraduationCap className="h-3.5 w-3.5" /> Catalog
+            <GraduationCap className="h-3.5 w-3.5 shrink-0" /> Catalog
           </Link>
           <Link
             href="/dashboard"
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors",
+              "inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1 transition-colors",
               pathname === "/dashboard"
-                ? "bg-white text-orange-700 font-bold"
+                ? "bg-white text-orange-700 font-bold shadow-xs"
                 : "text-white/90 hover:bg-white/15"
             )}
           >
-            <BookOpen className="h-3.5 w-3.5" /> My Learning
+            <BookOpen className="h-3.5 w-3.5 shrink-0" /> My Learning
           </Link>
           <Link
             href="/certificates"
             className={cn(
-              "inline-flex items-center gap-1 rounded-full px-2.5 py-1 transition-colors",
+              "inline-flex items-center justify-center gap-1 whitespace-nowrap rounded-full px-2 py-1 transition-colors",
               pathname?.startsWith("/certificates")
-                ? "bg-white text-orange-700 font-bold"
+                ? "bg-white text-orange-700 font-bold shadow-xs"
                 : "text-white/90 hover:bg-white/15"
             )}
           >
-            <Award className="h-3.5 w-3.5" /> Certificates
+            <Award className="h-3.5 w-3.5 shrink-0" /> Certificates
           </Link>
         </nav>
       )}

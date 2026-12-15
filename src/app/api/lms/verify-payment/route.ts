@@ -2,6 +2,7 @@ import crypto from "node:crypto";
 import { type NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getLmsUserFromRequest } from "@/lib/lms-auth";
+import { ensurePackagesSchema } from "@/lib/lms-packages-schema";
 
 export const POST = async (req: NextRequest) => {
   const user = await getLmsUserFromRequest(req);
@@ -15,6 +16,7 @@ export const POST = async (req: NextRequest) => {
   }
 
   try {
+    await ensurePackagesSchema();
     const { razorpay_order_id, razorpay_payment_id, razorpay_signature } = await req.json();
     if (!razorpay_order_id || !razorpay_payment_id || !razorpay_signature) {
       return NextResponse.json({ error: "Missing payment fields" }, { status: 400 });
@@ -49,18 +51,42 @@ export const POST = async (req: NextRequest) => {
       return NextResponse.json({ error: "Payment record not found" }, { status: 404 });
     }
 
-    await query(
-      `INSERT INTO lms.enrollments (user_id, course_id, payment_id, coupon_id, amount_paid, status)
-       VALUES ($1, $2, $3, $4, $5, 'active')
-       ON CONFLICT (user_id, course_id) DO UPDATE SET status = 'active', payment_id = $3`,
-      [user.userId, payment.course_id, payment.id, payment.coupon_id, payment.final_amount]
-    );
+    let coursesToUnlock: { id: string; total_lessons: number }[] = [];
+    if (payment.package_id) {
+      const pkgCoursesRes = await query(
+        `SELECT c.id, c.total_lessons
+         FROM lms.package_courses pc
+         JOIN lms.courses c ON c.id = pc.course_id
+         WHERE pc.package_id = $1`,
+        [payment.package_id]
+      );
+      coursesToUnlock = pkgCoursesRes.rows;
+    } else if (payment.course_id) {
+      const cRes = await query("SELECT id, total_lessons FROM lms.courses WHERE id = $1 LIMIT 1", [
+        payment.course_id,
+      ]);
+      coursesToUnlock = cRes.rows;
+    }
 
-    await query(
-      `INSERT INTO lms.course_progress (user_id, course_id)
-       VALUES ($1, $2) ON CONFLICT DO NOTHING`,
-      [user.userId, payment.course_id]
-    );
+    const perCourseAmount =
+      coursesToUnlock.length > 0
+        ? Number((Number(payment.final_amount) / coursesToUnlock.length).toFixed(2))
+        : Number(payment.final_amount);
+
+    for (const c of coursesToUnlock) {
+      await query(
+        `INSERT INTO lms.enrollments (user_id, course_id, payment_id, coupon_id, amount_paid, status)
+         VALUES ($1, $2, $3, $4, $5, 'active')
+         ON CONFLICT (user_id, course_id) DO UPDATE SET status = 'active', payment_id = $3`,
+        [user.userId, c.id, payment.id, payment.coupon_id, perCourseAmount]
+      );
+
+      await query(
+        `INSERT INTO lms.course_progress (user_id, course_id, total_lessons)
+         VALUES ($1, $2, $3) ON CONFLICT (user_id, course_id) DO NOTHING`,
+        [user.userId, c.id, Number(c.total_lessons ?? 0)]
+      );
+    }
 
     if (payment.coupon_id) {
       await query("UPDATE lms.coupons SET uses_count = uses_count + 1 WHERE id = $1", [
@@ -72,7 +98,11 @@ export const POST = async (req: NextRequest) => {
       );
     }
 
-    return NextResponse.json({ verified: true, enrolled: true });
+    return NextResponse.json({
+      verified: true,
+      enrolled: true,
+      enrolledCount: coursesToUnlock.length,
+    });
   } catch (error) {
     console.error("POST /api/lms/verify-payment error:", error);
     return NextResponse.json({ error: "Payment verification failed" }, { status: 500 });

@@ -1,17 +1,29 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getLmsUserFromRequest, hasLmsRole } from "@/lib/lms-auth";
+import { ensurePackagesSchema } from "@/lib/lms-packages-schema";
 
 export const GET = async (req: NextRequest) => {
+  await ensurePackagesSchema();
   const user = await getLmsUserFromRequest(req);
   const includeAll =
     req.nextUrl.searchParams.get("all") === "1" && hasLmsRole(user, "course_builder");
 
   const res = await query(
     `SELECT p.*,
+            COALESCE(p.status, CASE WHEN p.is_active THEN 'published' ELSE 'draft' END) AS status,
             COALESCE(
               json_agg(
-                json_build_object('id', c.id, 'title', c.title, 'slug', c.slug)
+                json_build_object(
+                  'id', c.id,
+                  'title', c.title,
+                  'slug', c.slug,
+                  'thumbnail_url', c.thumbnail_url,
+                  'category', c.category,
+                  'level', c.level,
+                  'has_certificate', c.has_certificate
+                )
+                ORDER BY c.title
               ) FILTER (WHERE c.id IS NOT NULL),
               '[]'
             ) AS courses
@@ -23,10 +35,40 @@ export const GET = async (req: NextRequest) => {
      ORDER BY p.created_at DESC`
   );
 
-  return NextResponse.json({ packages: res.rows });
+  let enrolledIds = new Set<string>();
+  if (user) {
+    const enrollRes = await query(
+      "SELECT course_id FROM lms.enrollments WHERE user_id = $1 AND status = 'active'",
+      [user.userId]
+    );
+    enrolledIds = new Set(enrollRes.rows.map((r: { course_id: string }) => r.course_id));
+  }
+
+  const packages = res.rows.map((pkg: Record<string, unknown>) => {
+    const rawCourses = Array.isArray(pkg.courses) ? pkg.courses : [];
+    const sortedCourses = [...rawCourses]
+      .sort((a, b) =>
+        String((a as { title?: string }).title ?? "").localeCompare(
+          String((b as { title?: string }).title ?? ""),
+          undefined,
+          { numeric: true, sensitivity: "base" }
+        )
+      )
+      .map((c) => {
+        const item = c as Record<string, unknown>;
+        return {
+          ...item,
+          is_enrolled: enrolledIds.has(String(item.id ?? "")),
+        };
+      });
+    return { ...pkg, courses: sortedCourses };
+  });
+
+  return NextResponse.json({ packages });
 };
 
 export const POST = async (req: NextRequest) => {
+  await ensurePackagesSchema();
   const user = await getLmsUserFromRequest(req);
   if (!hasLmsRole(user, "admin")) {
     return NextResponse.json({ error: "Forbidden" }, { status: 403 });
@@ -44,23 +86,36 @@ export const POST = async (req: NextRequest) => {
         .replace(/[^a-z0-9]+/g, "-")
         .replace(/(^-|-$)/g, "") || `pkg-${Date.now()}`;
 
+    const status = ["draft", "published", "archived"].includes(body.status)
+      ? body.status
+      : body.is_active === false
+        ? "draft"
+        : "published";
+    const isActive = status === "published";
+
     const res = await query(
-      `INSERT INTO lms.packages (title, slug, description, thumbnail_url, price, original_price, is_active, created_by)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *`,
+      `INSERT INTO lms.packages (title, slug, short_description, description, thumbnail_url, price, original_price, status, is_active, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
       [
         title,
         slug,
+        body.short_description ?? null,
         body.description ?? null,
-        body.thumbnail_url ?? null,
+        body.thumbnail_url || null,
         Number(body.price ?? 0),
         body.original_price ? Number(body.original_price) : null,
-        body.is_active !== false,
+        status,
+        isActive,
         user!.userId,
       ]
     );
     const pkg = res.rows[0];
-    const courseIds: string[] = Array.isArray(body.courseIds) ? body.courseIds : [];
-    for (const cid of courseIds) {
+    const rawCourseIds = Array.isArray(body.course_ids)
+      ? body.course_ids
+      : Array.isArray(body.courseIds)
+        ? body.courseIds
+        : [];
+    for (const cid of rawCourseIds) {
       await query(
         "INSERT INTO lms.package_courses (package_id, course_id) VALUES ($1, $2) ON CONFLICT DO NOTHING",
         [pkg.id, cid]

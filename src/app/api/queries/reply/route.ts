@@ -18,11 +18,16 @@ export const POST = withApiLogging(
   async (req: NextRequest) => {
     try {
       const session = await getSessionFromRequest(req);
-      const body = (await req.json()) as QueryReplyBody;
+      if (!session?.userId) {
+        return NextResponse.json(
+          { error: "Please sign in to reply to a query." },
+          { status: 401 },
+        );
+      }
 
-      const effectiveUserId = session?.userId
-        ? String(session.userId)
-        : (body.user_id ?? null);
+      const body = (await req.json()) as QueryReplyBody;
+      const effectiveUserId = String(session.userId);
+      const isAdmin = Number(session.role) === 1 || Number(session.role) === 8;
 
       if (!body.query_id || (!body.message && !body.attachments?.length)) {
         return NextResponse.json(
@@ -40,6 +45,21 @@ export const POST = withApiLogging(
       if (attachmentError) return attachmentError;
 
       const supabase = getSupabaseServerClient();
+
+      if (!isAdmin) {
+        const { data: parentQuery } = await supabase
+          .from("user_queries")
+          .select("user_id")
+          .eq("id", body.query_id)
+          .single();
+
+        if (!parentQuery || String(parentQuery.user_id) !== effectiveUserId) {
+          return NextResponse.json(
+            { error: "Forbidden: You can only reply to your own queries." },
+            { status: 403 },
+          );
+        }
+      }
 
       const { data, error } = await supabase
         .from("query_replies")
