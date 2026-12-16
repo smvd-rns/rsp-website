@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { query } from "@/lib/db";
 import { getLmsUserFromRequest, hasLmsRole } from "@/lib/lms-auth";
+import { buildDefaultSpecialLayout } from "@/lib/lms-default-special-layout";
 
 export const GET = async (req: NextRequest) => {
   try {
@@ -18,7 +19,7 @@ export const GET = async (req: NextRequest) => {
               (SELECT COUNT(*)::int FROM lms.course_reviews r WHERE r.course_id = c.id) AS review_count
        FROM lms.courses c
        ${whereClause}
-       ORDER BY c.created_at DESC`
+       ORDER BY c.created_at DESC`,
     );
 
     let enrolledSet = new Set<string>();
@@ -27,27 +28,34 @@ export const GET = async (req: NextRequest) => {
     if (user) {
       const enrRes = await query(
         "SELECT course_id FROM lms.enrollments WHERE user_id = $1 AND status = 'active'",
-        [user.userId]
+        [user.userId],
       );
       enrolledSet = new Set(enrRes.rows.map((r) => String(r.course_id)));
 
       const progRes = await query(
         "SELECT course_id, percent_complete FROM lms.course_progress WHERE user_id = $1",
-        [user.userId]
+        [user.userId],
       );
       for (const row of progRes.rows) {
-        progressMap.set(String(row.course_id), Number(row.percent_complete || 0));
+        progressMap.set(
+          String(row.course_id),
+          Number(row.percent_complete || 0),
+        );
       }
     }
 
     const courses = coursesRes.rows.map((row) => ({
       ...row,
       price: Number(row.price),
-      original_price: row.original_price !== null ? Number(row.original_price) : null,
+      original_price:
+        row.original_price !== null ? Number(row.original_price) : null,
       total_lessons: Number(row.lesson_count ?? row.total_lessons ?? 0),
       is_enrolled: enrolledSet.has(String(row.id)),
       percent_complete: progressMap.get(String(row.id)) ?? 0,
-      avg_rating: row.avg_rating !== null && row.avg_rating !== undefined ? Number(row.avg_rating) : null,
+      avg_rating:
+        row.avg_rating !== null && row.avg_rating !== undefined
+          ? Number(row.avg_rating)
+          : null,
       review_count: Number(row.review_count ?? 0),
     }));
 
@@ -56,7 +64,7 @@ export const GET = async (req: NextRequest) => {
     console.error("GET /api/lms/courses error:", error);
     return NextResponse.json(
       { error: "Failed to load courses" },
-      { status: 500 }
+      { status: 500 },
     );
   }
 };
@@ -80,12 +88,19 @@ export const POST = async (req: NextRequest) => {
       .replace(/(^-|-$)/g, "");
     const slug = rawSlug || `course-${Date.now()}`;
 
+    const defaultLayout = buildDefaultSpecialLayout({
+      title,
+      short_description: body.short_description ?? null,
+      description: body.description ?? null,
+      thumbnail_url: body.thumbnail_url ?? null,
+    });
+
     const res = await query(
       `INSERT INTO lms.courses (
          title, slug, short_description, description, thumbnail_url,
          price, original_price, category, level, status,
-         has_certificate, is_sequential, created_by
-       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         has_certificate, is_sequential, is_special, custom_layout, created_by
+       ) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,TRUE,$13,$14)
        RETURNING *`,
       [
         title,
@@ -100,20 +115,22 @@ export const POST = async (req: NextRequest) => {
         body.status ?? "draft",
         Boolean(body.has_certificate),
         Boolean(body.is_sequential),
+        JSON.stringify(defaultLayout),
         user!.userId,
-      ]
+      ],
     );
 
     const course = res.rows[0];
     await query(
       `INSERT INTO lms.course_managers (course_id, user_id, assigned_by)
        VALUES ($1, $2, $2) ON CONFLICT DO NOTHING`,
-      [course.id, user!.userId]
+      [course.id, user!.userId],
     );
 
     return NextResponse.json({ course }, { status: 201 });
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : "Failed to create course";
+    const message =
+      error instanceof Error ? error.message : "Failed to create course";
     return NextResponse.json({ error: message }, { status: 500 });
   }
 };

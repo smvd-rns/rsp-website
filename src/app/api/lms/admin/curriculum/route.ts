@@ -9,7 +9,7 @@ const syncCourseLessonCount = async (courseId: string) => {
          total_duration_seconds = COALESCE((SELECT SUM(duration_seconds)::int FROM lms.lessons WHERE course_id = $1), 0),
          updated_at = NOW()
      WHERE id = $1`,
-    [courseId]
+    [courseId],
   );
 };
 
@@ -27,7 +27,12 @@ export const POST = async (req: NextRequest) => {
       const res = await query(
         `INSERT INTO lms.modules (course_id, title, description, order_index)
          VALUES ($1, $2, $3, $4) RETURNING *`,
-        [body.courseId, body.title, body.description ?? null, Number(body.orderIndex ?? 0)]
+        [
+          body.courseId,
+          body.title,
+          body.description ?? null,
+          Number(body.orderIndex ?? 0),
+        ],
       );
       return NextResponse.json({ module: res.rows[0] }, { status: 201 });
     }
@@ -42,14 +47,14 @@ export const POST = async (req: NextRequest) => {
           body.moduleId,
           body.courseId,
           body.title,
-          body.type ?? "youtube",
+          "youtube",
           body.contentUrl ?? null,
-          body.contentText ?? null,
+          null,
           body.description ?? null,
           Number(body.durationSeconds ?? 0),
           Number(body.orderIndex ?? 0),
           Boolean(body.isFreePreview),
-        ]
+        ],
       );
       await syncCourseLessonCount(body.courseId);
       return NextResponse.json({ lesson: res.rows[0] }, { status: 201 });
@@ -72,7 +77,7 @@ export const POST = async (req: NextRequest) => {
           body.timeLimitMins ? Number(body.timeLimitMins) : null,
           Number(body.maxAttempts ?? 3),
           body.showCorrectAnswers !== false,
-        ]
+        ],
       );
       return NextResponse.json({ quiz: res.rows[0] }, { status: 201 });
     }
@@ -91,7 +96,7 @@ export const POST = async (req: NextRequest) => {
           body.explanation ?? "",
           Number(body.marks ?? 1),
           Number(body.orderIndex ?? 0),
-        ]
+        ],
       );
       return NextResponse.json({ question: res.rows[0] }, { status: 201 });
     }
@@ -99,7 +104,10 @@ export const POST = async (req: NextRequest) => {
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (error) {
     console.error("POST /api/lms/admin/curriculum error:", error);
-    return NextResponse.json({ error: "Curriculum update failed" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Curriculum update failed" },
+      { status: 500 },
+    );
   }
 };
 
@@ -121,7 +129,12 @@ export const PATCH = async (req: NextRequest) => {
            order_index = COALESCE($3, order_index),
            updated_at = NOW()
          WHERE id = $4 RETURNING *`,
-        [body.title ?? null, body.description ?? null, body.orderIndex ?? null, id]
+        [
+          body.title ?? null,
+          body.description ?? null,
+          body.orderIndex ?? null,
+          id,
+        ],
       );
       return NextResponse.json({ module: res.rows[0] });
     }
@@ -145,11 +158,13 @@ export const PATCH = async (req: NextRequest) => {
           body.contentUrl ?? null,
           body.contentText ?? null,
           body.description ?? null,
-          body.durationSeconds !== undefined ? Number(body.durationSeconds) : null,
+          body.durationSeconds !== undefined
+            ? Number(body.durationSeconds)
+            : null,
           body.isFreePreview !== undefined ? Boolean(body.isFreePreview) : null,
           body.orderIndex !== undefined ? Number(body.orderIndex) : null,
           id,
-        ]
+        ],
       );
       if (res.rows[0]?.course_id) {
         await syncCourseLessonCount(res.rows[0].course_id);
@@ -173,13 +188,17 @@ export const PATCH = async (req: NextRequest) => {
           body.title ?? null,
           body.description ?? null,
           body.type ?? null,
-          body.passScorePercent !== undefined ? Number(body.passScorePercent) : null,
+          body.passScorePercent !== undefined
+            ? Number(body.passScorePercent)
+            : null,
           body.timeLimitMins ? Number(body.timeLimitMins) : null,
           body.maxAttempts !== undefined ? Number(body.maxAttempts) : null,
           body.moduleId ?? null,
-          body.showCorrectAnswers !== undefined ? Boolean(body.showCorrectAnswers) : null,
+          body.showCorrectAnswers !== undefined
+            ? Boolean(body.showCorrectAnswers)
+            : null,
           id,
-        ]
+        ],
       );
       return NextResponse.json({ quiz: res.rows[0] });
     }
@@ -187,7 +206,10 @@ export const PATCH = async (req: NextRequest) => {
     return NextResponse.json({ error: "Unknown action" }, { status: 400 });
   } catch (error) {
     console.error("PATCH /api/lms/admin/curriculum error:", error);
-    return NextResponse.json({ error: "Failed to update curriculum" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to update curriculum" },
+      { status: 500 },
+    );
   }
 };
 
@@ -201,7 +223,10 @@ export const DELETE = async (req: NextRequest) => {
   const id = req.nextUrl.searchParams.get("id");
   const courseId = req.nextUrl.searchParams.get("courseId");
   if (!kind || !id) {
-    return NextResponse.json({ error: "kind and id are required" }, { status: 400 });
+    return NextResponse.json(
+      { error: "kind and id are required" },
+      { status: 400 },
+    );
   }
 
   if (kind === "module") {

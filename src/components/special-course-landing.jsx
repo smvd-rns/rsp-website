@@ -873,19 +873,38 @@ export default function SpecialCourseLanding({
             {animText(p.subtitle, block)}
           </p>
         )}
-        {p.showStats && (
-          <div className="special-hero-stats" style={{ display: 'flex', gap: '24px', flexWrap: 'wrap', justifyContent: p.align === 'center' ? 'center' : 'flex-start', marginBottom: '32px' }}>
-            {[
-              { icon: <Users size={14}/>, label: `${p.studentsCount || '5,000'}+ Students` },
-              { icon: <Star size={14} fill="#FF9F1C" color="#FF9F1C"/>, label: `${p.rating || '4.9'} Rating` },
-              { icon: <Clock size={14}/>, label: p.duration || 'Self-paced' },
-            ].map((s, i) => (
-              <span key={i} style={{ display: 'flex', alignItems: 'center', gap: '6px', color: 'rgba(255,255,255,0.85)', fontSize: '14px', fontWeight: '500' }}>
-                {s.icon} {animText(s.label, block)}
-              </span>
-            ))}
-          </div>
-        )}
+        {p.showStats && (() => {
+          const stats = [];
+          const studentLabel = p.studentsCount
+            ? `${p.studentsCount}+ Students`
+            : course?.student_count && course.student_count > 0
+              ? `${course.student_count} ${course.student_count === 1 ? 'Student' : 'Students'}`
+              : null;
+          if (studentLabel) {
+            stats.push({ icon: <Users size={14}/>, label: studentLabel });
+          }
+
+          const ratingLabel = p.rating
+            ? `${p.rating} Rating`
+            : course?.avg_rating !== undefined && course?.avg_rating !== null
+              ? `${course.avg_rating} Rating${course.review_count ? ` (${course.review_count})` : ''}`
+              : null;
+          if (ratingLabel) {
+            stats.push({ icon: <Star size={14} fill="#FF9F1C" color="#FF9F1C"/>, label: ratingLabel });
+          }
+
+          stats.push({ icon: <Clock size={14}/>, label: p.duration || 'Self-paced' });
+
+          return (
+            <div className="special-hero-stats" style={{ display: 'flex', gap: '10px', flexWrap: 'wrap', justifyContent: p.align === 'center' ? 'center' : 'flex-start', marginBottom: '26px' }}>
+              {stats.map((s, i) => (
+                <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'rgba(255,255,255,0.9)', fontSize: '13px', fontWeight: '500', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '9999px', padding: '5px 12px' }}>
+                  {s.icon} {animText(s.label, block)}
+                </span>
+              ))}
+            </div>
+          );
+        })()}
         {p.ctaText && (
           <div className="special-hero-cta" style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', justifyContent: p.align === 'center' ? 'center' : 'flex-start' }}>
             <button
@@ -905,9 +924,11 @@ export default function SpecialCourseLanding({
       </>
     );
     return (
-      <div key={block.id} className="special-hero-block" style={{ ...bgStyle, padding: `${p.paddingY || 80}px 24px`, position: 'relative', overflow: 'visible' }}>
-        {p.backgroundImage && (
+      <div key={block.id} className="special-hero-block" style={{ ...bgStyle, padding: `${p.paddingY || 80}px 24px`, position: 'relative', overflow: 'hidden' }}>
+        {p.backgroundImage ? (
           <div style={{ position: 'absolute', inset: 0, background: `rgba(0,0,0,${p.overlayOpacity ?? 0.5})`, overflow: 'hidden', pointerEvents: 'none' }} />
+        ) : (
+          <div style={{ position: 'absolute', inset: 0, background: 'radial-gradient(circle at 82% 18%, rgba(255,159,28,0.15), transparent 52%), radial-gradient(circle at 12% 85%, rgba(124,58,237,0.18), transparent 50%)', pointerEvents: 'none' }} />
         )}
         <div style={{ maxWidth: '1100px', margin: '0 auto', position: 'relative' }}>
           {isSplit ? (
@@ -927,19 +948,25 @@ export default function SpecialCourseLanding({
                       </div>
                     );
                   }
+                  const fit = p.rightImageFit || 'contain';
+                  const isContain = fit === 'contain';
                   return (
                     <img
                       src={formatImageUrl(p.rightImage)}
                       alt={p.title}
+                      referrerPolicy="no-referrer"
                       onError={() => setImageErrors(prev => ({ ...prev, [errorKey]: true }))}
                       style={{
                         width: '100%',
-                        maxWidth: '440px',
-                        height: p.rightImageHeight ? `${p.rightImageHeight}px` : '400px',
-                        objectFit: p.rightImageFit || 'cover',
-                        borderRadius: '16px',
-                        boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
-                        border: '1px solid rgba(255,255,255,0.1)'
+                        maxWidth: isContain ? '520px' : '440px',
+                        height: isContain ? 'auto' : (p.rightImageHeight ? `${p.rightImageHeight}px` : '400px'),
+                        maxHeight: p.rightImageHeight ? `${p.rightImageHeight}px` : '420px',
+                        objectFit: fit,
+                        borderRadius: '18px',
+                        padding: '5px',
+                        background: 'rgba(255,255,255,0.07)',
+                        boxShadow: '0 24px 60px rgba(0,0,0,0.4)',
+                        border: '1px solid rgba(255,255,255,0.16)'
                       }}
                     />
                   );
@@ -957,21 +984,29 @@ export default function SpecialCourseLanding({
                   </div>
                 )}
                 {/* Fallback to course thumbnail if no custom image is specified */}
-                {p.rightAssetType === 'image' && !p.rightImage && course.thumbnail_url && (
-                  <img
-                    src={formatImageUrl(course.thumbnail_url)}
-                    alt={p.title}
-                    style={{
-                      width: '100%',
-                      maxWidth: '440px',
-                      height: p.rightImageHeight ? `${p.rightImageHeight}px` : '400px',
-                      objectFit: p.rightImageFit || 'cover',
-                      borderRadius: '16px',
-                      boxShadow: '0 20px 50px rgba(0,0,0,0.3)',
-                      border: '1px solid rgba(255,255,255,0.1)'
-                    }}
-                  />
-                )}
+                {p.rightAssetType === 'image' && !p.rightImage && course.thumbnail_url && (() => {
+                  const fit = p.rightImageFit || 'contain';
+                  const isContain = fit === 'contain';
+                  return (
+                    <img
+                      src={formatImageUrl(course.thumbnail_url)}
+                      alt={p.title}
+                      referrerPolicy="no-referrer"
+                      style={{
+                        width: '100%',
+                        maxWidth: isContain ? '520px' : '440px',
+                        height: isContain ? 'auto' : (p.rightImageHeight ? `${p.rightImageHeight}px` : '400px'),
+                        maxHeight: p.rightImageHeight ? `${p.rightImageHeight}px` : '420px',
+                        objectFit: fit,
+                        borderRadius: '18px',
+                        padding: '5px',
+                        background: 'rgba(255,255,255,0.07)',
+                        boxShadow: '0 24px 60px rgba(0,0,0,0.4)',
+                        border: '1px solid rgba(255,255,255,0.16)'
+                      }}
+                    />
+                  );
+                })()}
               </div>
             </div>
           ) : (
@@ -1337,7 +1372,7 @@ export default function SpecialCourseLanding({
     const p = block.props;
     return (
       <div key={block.id} className="special-section" style={{ background: p.background || '#F0F2F5', padding: `${p.paddingY || 60}px 24px` }}>
-        <div style={{ maxWidth: '560px', margin: '0 auto', background: '#fff', borderRadius: '24px', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.12)', border: '1px solid rgba(0,0,0,0.04)' }}>
+        <div className="special-enroll-card" style={{ maxWidth: '560px', margin: '0 auto', background: '#fff', borderRadius: '24px', overflow: 'hidden', boxShadow: '0 20px 60px rgba(0,0,0,0.12)', border: '1px solid rgba(0,0,0,0.04)' }}>
           {p.headerBg && (
             <div className="special-card-pad" style={{ background: p.headerBg || '#1A1B4B', padding: '28px 32px', textAlign: 'center' }}>
               {p.headerTitle && <h3 style={{ color: '#fff', fontSize: '22px', fontWeight: '800', fontFamily: 'Outfit, sans-serif', margin: 0 }}>{animText(p.headerTitle, block)}</h3>}
@@ -1346,7 +1381,7 @@ export default function SpecialCourseLanding({
           )}
           <div className="special-card-pad" style={{ padding: '32px' }}>
             <div style={{ display: 'flex', alignItems: 'baseline', gap: '10px', marginBottom: '8px' }}>
-              <span style={{ fontSize: '38px', fontWeight: '900', color: '#1A1B4B', fontFamily: 'Outfit, sans-serif' }}>
+              <span className="special-enroll-price" style={{ fontSize: '38px', fontWeight: '900', color: '#1A1B4B', fontFamily: 'Outfit, sans-serif' }}>
                 {displayPrice === 0 ? 'Free' : `₹${Number(displayPrice).toLocaleString('en-IN')}`}
               </span>
               {course.original_price && course.original_price > displayPrice && (
@@ -1385,7 +1420,7 @@ export default function SpecialCourseLanding({
                 Continue Learning →
               </Link>
             ) : (
-              <button onClick={onEnroll} disabled={enrolling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: p.btnColor || 'linear-gradient(135deg, #FF9F1C, #E07A5F)', color: '#fff', border: 'none', borderRadius: '14px', padding: '16px', fontSize: '16px', fontWeight: '800', cursor: 'pointer', width: '100%', marginBottom: '16px', fontFamily: 'Outfit, sans-serif', boxShadow: '0 6px 20px rgba(255,159,28,0.35)' }}>
+              <button className="special-enroll-btn" onClick={onEnroll} disabled={enrolling} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '8px', background: p.btnColor || 'linear-gradient(135deg, #FF9F1C, #E07A5F)', color: '#fff', border: 'none', borderRadius: '14px', padding: '16px', fontSize: '16px', fontWeight: '800', cursor: 'pointer', width: '100%', marginBottom: '16px', fontFamily: 'Outfit, sans-serif', boxShadow: '0 6px 20px rgba(255,159,28,0.35)' }}>
                 {enrolling ? <><Loader2 size={16} style={{ animation: 'spin 1s linear infinite' }} /> Processing…</> : animText(displayPrice === 0 ? '🎓 Enroll for Free' : (p.btnText || 'Enroll Now'), block)}
               </button>
             )}
@@ -2199,9 +2234,9 @@ export default function SpecialCourseLanding({
     const subLabel = block.props?.subLabel || 'Publications';
     const viewAllUrl = block.props?.viewAllUrl || 'https://voicepublication.in';
     return (
-      <section key={block.id} style={{ padding: '80px 24px', background: '#DA9B5B', color: '#FFFFFF' }}>
+      <section key={block.id} className="special-section special-books-section" style={{ padding: '80px 24px', background: '#DA9B5B', color: '#FFFFFF', overflow: 'hidden' }}>
         <div style={{ maxWidth: '1200px', margin: '0 auto', width: '100%' }}>
-          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '40px', borderBottom: '2px solid rgba(255,255,255,0.2)', paddingBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
+          <div className="special-books-head" style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', marginBottom: '40px', borderBottom: '2px solid rgba(255,255,255,0.2)', paddingBottom: '20px', flexWrap: 'wrap', gap: '16px' }}>
             <div>
               <span style={{ fontSize: '11px', fontWeight: '800', color: '#FFF8E2', letterSpacing: '1px', textTransform: 'uppercase', marginBottom: '8px', display: 'block' }}>{animText(subLabel, block)}</span>
               <h2 style={{ fontSize: '32px', fontWeight: '800', color: '#FFFFFF', fontFamily: 'Outfit, sans-serif', margin: 0 }}>{animText(heading, block)}</h2>
@@ -2225,11 +2260,11 @@ export default function SpecialCourseLanding({
             }}
           >
             {liveBooks.concat(liveBooks).map((book, idx) => (
-              <div key={idx} style={{ background: '#FFF', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 16px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', flex: '0 0 280px', width: '280px' }}>
-                <div style={{ position: 'relative', height: '220px', background: '#FAF8F5', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
+              <div key={idx} className="special-book-card" style={{ background: '#FFF', borderRadius: '16px', overflow: 'hidden', boxShadow: '0 4px 16px rgba(0,0,0,0.1)', display: 'flex', flexDirection: 'column', flex: '0 0 280px', width: '280px' }}>
+                <div className="special-book-img" style={{ position: 'relative', height: '220px', background: '#FAF8F5', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '16px' }}>
                   <img src={formatImageUrl(book.image)} alt="" style={{ maxHeight: '100%', maxWidth: '100%', objectFit: 'contain' }} />
                 </div>
-                <div style={{ padding: '20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
+                <div className="special-book-body" style={{ padding: '20px', display: 'flex', flexDirection: 'column', flex: 1 }}>
                   <h3 style={{ fontSize: '14px', fontWeight: '700', color: '#1A1B4B', marginBottom: '8px', lineHeight: '1.35', height: '38px', overflow: 'hidden', display: '-webkit-box', WebkitLineClamp: 2, WebkitBoxOrient: 'vertical' }}>{animText(book.title, block)}</h3>
                   <div style={{ display: 'flex', alignItems: 'baseline', gap: '8px', marginBottom: '16px' }}>
                     <span style={{ fontSize: '16px', fontWeight: '800', color: '#1A1B4B' }}>{book.price}</span>
@@ -2512,8 +2547,8 @@ export default function SpecialCourseLanding({
       <div style={{ minHeight: '100vh' }}>
         {/* Back link — outside layout canvas so floating coords match the editor */}
         {slug !== '/' && (
-          <div className="special-back-bar" style={{ background: '#1A1B4B', padding: '12px 24px' }}>
-            <Link href="/courses" prefetch={false} style={{ color: 'rgba(255,255,255,0.65)', fontSize: '13px', fontWeight: '600', textDecoration: 'none' }}>← All Courses</Link>
+          <div className="special-back-bar" style={{ background: '#1A1B4B', padding: '10px 24px', borderBottom: '1px solid rgba(255,255,255,0.07)' }}>
+            <Link href="/courses" prefetch={false} style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', color: 'rgba(255,255,255,0.85)', fontSize: '12px', fontWeight: '600', textDecoration: 'none', background: 'rgba(255,255,255,0.08)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: '9999px', padding: '5px 12px' }}>← All Courses</Link>
           </div>
         )}
 
@@ -2588,11 +2623,12 @@ export default function SpecialCourseLanding({
             margin-bottom: 16px !important;
           }
           .special-hero-stats {
-            gap: 10px 16px !important;
+            gap: 8px !important;
             margin-bottom: 18px !important;
           }
           .special-hero-stats > span {
             font-size: 12px !important;
+            padding: 4px 10px !important;
           }
           .special-hero-cta {
             flex-direction: column !important;
@@ -2637,18 +2673,72 @@ export default function SpecialCourseLanding({
           }
           .special-features {
             grid-template-columns: 1fr !important;
-            gap: 12px !important;
+            gap: 10px !important;
           }
           .special-feature-card {
-            padding: 16px !important;
+            flex-direction: row !important;
+            align-items: flex-start !important;
+            padding: 12px 14px !important;
             gap: 12px !important;
             border-radius: 12px !important;
           }
+          .special-feature-card h3 {
+            font-size: 14px !important;
+            margin-bottom: 3px !important;
+          }
+          .special-feature-card p {
+            font-size: 12px !important;
+            line-height: 1.45 !important;
+          }
           .special-feature-icon {
-            width: 40px !important;
-            height: 40px !important;
-            font-size: 20px !important;
-            border-radius: 10px !important;
+            width: 36px !important;
+            height: 36px !important;
+            font-size: 18px !important;
+            border-radius: 9px !important;
+          }
+
+          /* Enroll Card mobile compact */
+          .special-enroll-card {
+            border-radius: 16px !important;
+          }
+          .special-enroll-card .special-card-pad {
+            padding: 18px 16px !important;
+          }
+          .special-enroll-card h3 {
+            font-size: 18px !important;
+          }
+          .special-enroll-price {
+            font-size: 30px !important;
+          }
+          .special-enroll-btn {
+            padding: 13px !important;
+            font-size: 15px !important;
+            border-radius: 12px !important;
+            margin-bottom: 12px !important;
+          }
+
+          /* Shopify Books mobile compact */
+          .special-books-head {
+            margin-bottom: 20px !important;
+            padding-bottom: 14px !important;
+            gap: 10px !important;
+          }
+          .books-scroll-container {
+            gap: 12px !important;
+            scroll-snap-type: x mandatory;
+          }
+          .special-book-card {
+            flex: 0 0 190px !important;
+            width: 190px !important;
+            border-radius: 12px !important;
+            scroll-snap-align: start;
+          }
+          .special-book-img {
+            height: 145px !important;
+            padding: 10px !important;
+          }
+          .special-book-body {
+            padding: 12px !important;
           }
           .special-four-col {
             grid-template-columns: 1fr !important;

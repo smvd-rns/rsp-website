@@ -41,9 +41,7 @@ import {
 } from "./_components/module-quiz-panel";
 
 const LESSON_TYPES = [
-  { value: "youtube", label: "▶️ YouTube" },
-  { value: "gdrive", label: "📄 Drive File" },
-  { value: "text", label: "📝 Text / Notes" },
+  { value: "youtube", label: "▶️ YouTube Lecture" },
 ] as const;
 
 export default function CourseBuilderPage() {
@@ -60,12 +58,14 @@ export default function CourseBuilderPage() {
   const [editingModuleId, setEditingModuleId] = useState<string | null>(null);
   const [editingModuleTitle, setEditingModuleTitle] = useState("");
 
-  const [addingLessonModuleId, setAddingLessonModuleId] = useState<string | null>(null);
+  const [addingLessonModuleId, setAddingLessonModuleId] = useState<
+    string | null
+  >(null);
   const [editingLesson, setEditingLesson] = useState<LmsLesson | null>(null);
   const [fetchingTitle, setFetchingTitle] = useState(false);
   const [lessonForm, setLessonForm] = useState({
     title: "",
-    type: "youtube" as "youtube" | "gdrive" | "text",
+    type: "youtube" as "youtube",
     content_url: "",
     content_text: "",
     description: "",
@@ -87,7 +87,8 @@ export default function CourseBuilderPage() {
     show_correct_answers: true,
   });
   const [editingQuizId, setEditingQuizId] = useState<string | null>(null);
-  const [activeQuizForQuestions, setActiveQuizForQuestions] = useState<LmsQuiz | null>(null);
+  const [activeQuizForQuestions, setActiveQuizForQuestions] =
+    useState<LmsQuiz | null>(null);
   const [draftQuestions, setDraftQuestions] = useState<DraftQuestion[]>([]);
   const [savingQuestions, setSavingQuestions] = useState(false);
   const [confirmModal, setConfirmModal] = useState<{
@@ -128,7 +129,9 @@ export default function CourseBuilderPage() {
     if (!videoId) return;
     setFetchingTitle(true);
     try {
-      const res = await fetch(`/api/lms/youtube-meta?url=${encodeURIComponent(url)}`);
+      const res = await fetch(
+        `/api/lms/youtube-meta?url=${encodeURIComponent(url)}`,
+      );
       if (!res.ok) return;
       const data = (await res.json()) as { title?: string };
       if (data.title) {
@@ -192,18 +195,30 @@ export default function CourseBuilderPage() {
       fetch("/api/lms/admin/curriculum", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "update_module", id: a.id, orderIndex: targetIdx }),
+        body: JSON.stringify({
+          action: "update_module",
+          id: a.id,
+          orderIndex: targetIdx,
+        }),
       }),
       fetch("/api/lms/admin/curriculum", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "update_module", id: b.id, orderIndex: idx }),
+        body: JSON.stringify({
+          action: "update_module",
+          id: b.id,
+          orderIndex: idx,
+        }),
       }),
     ]);
     await loadCourse();
   };
 
-  const handleReorderLesson = async (mod: LmsModule, idx: number, dir: -1 | 1) => {
+  const handleReorderLesson = async (
+    mod: LmsModule,
+    idx: number,
+    dir: -1 | 1,
+  ) => {
     const targetIdx = idx + dir;
     if (targetIdx < 0 || targetIdx >= mod.lessons.length) return;
     const a = mod.lessons[idx];
@@ -212,12 +227,20 @@ export default function CourseBuilderPage() {
       fetch("/api/lms/admin/curriculum", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "update_lesson", id: a.id, orderIndex: targetIdx }),
+        body: JSON.stringify({
+          action: "update_lesson",
+          id: a.id,
+          orderIndex: targetIdx,
+        }),
       }),
       fetch("/api/lms/admin/curriculum", {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action: "update_lesson", id: b.id, orderIndex: idx }),
+        body: JSON.stringify({
+          action: "update_lesson",
+          id: b.id,
+          orderIndex: idx,
+        }),
       }),
     ]);
     await loadCourse();
@@ -245,12 +268,13 @@ export default function CourseBuilderPage() {
     if (!course) return;
     setConfirmModal({
       title: "Delete Module",
-      message: "Delete this module and all its lessons? Quizzes will remain in your library.",
+      message:
+        "Delete this module and all its lessons? Quizzes will remain in your library.",
       confirmLabel: "Delete Module",
       onConfirm: async () => {
         await fetch(
           `/api/lms/admin/curriculum?kind=module&id=${moduleId}&courseId=${course.id}`,
-          { method: "DELETE" }
+          { method: "DELETE" },
         );
         toast.success("Module deleted");
         await loadCourse();
@@ -307,7 +331,9 @@ export default function CourseBuilderPage() {
           description: lessonForm.description || null,
           durationSeconds: Number(lessonForm.duration_seconds || 0),
           isFreePreview: lessonForm.is_free_preview,
-          orderIndex: editingLesson ? editingLesson.order_index : (mod?.lessons.length ?? 0),
+          orderIndex: editingLesson
+            ? editingLesson.order_index
+            : (mod?.lessons.length ?? 0),
         }),
       });
       if (res.ok) {
@@ -325,12 +351,13 @@ export default function CourseBuilderPage() {
     if (!course) return;
     setConfirmModal({
       title: "Delete Lesson",
-      message: "Are you sure you want to delete this lesson? This action cannot be undone.",
+      message:
+        "Are you sure you want to delete this lesson? This action cannot be undone.",
       confirmLabel: "Delete Lesson",
       onConfirm: async () => {
         await fetch(
           `/api/lms/admin/curriculum?kind=lesson&id=${lessonId}&courseId=${course.id}`,
-          { method: "DELETE" }
+          { method: "DELETE" },
         );
         toast.success("Lesson deleted");
         await loadCourse();
@@ -357,13 +384,16 @@ export default function CourseBuilderPage() {
     setSaving(true);
     try {
       const mod = modules.find((m) => m.id === quizPanel.moduleId);
-      const modQuizzes = quizzes.filter((q) => q.module_id === quizPanel.moduleId);
+      const modQuizzes = quizzes.filter(
+        (q) => q.module_id === quizPanel.moduleId,
+      );
       const payload = {
         course_id: course.id,
         module_id: quizPanel.moduleId,
         title: quizForm.title.trim(),
         description: quizForm.description.trim() || null,
-        pass_score_percent: Number.parseInt(quizForm.pass_score_percent, 10) || 60,
+        pass_score_percent:
+          Number.parseInt(quizForm.pass_score_percent, 10) || 60,
         time_limit_mins: quizForm.time_limit_mins
           ? Number.parseInt(quizForm.time_limit_mins, 10)
           : null,
@@ -411,7 +441,9 @@ export default function CourseBuilderPage() {
     setActiveQuizForQuestions(quiz);
     const res = await fetch(`/api/lms/admin/quizzes?id=${quiz.id}`);
     if (res.ok) {
-      const data = (await res.json()) as { quiz?: { questions?: LmsQuizQuestion[] } };
+      const data = (await res.json()) as {
+        quiz?: { questions?: LmsQuizQuestion[] };
+      };
       setDraftQuestions((data.quiz?.questions ?? []).map(toDraftQuestion));
     }
   };
@@ -449,7 +481,10 @@ export default function CourseBuilderPage() {
     });
   };
 
-  const handleAssignQuizToModule = async (quizId: string, targetModuleId: string) => {
+  const handleAssignQuizToModule = async (
+    quizId: string,
+    targetModuleId: string,
+  ) => {
     if (!course) return;
     const target = allQuizzes.find((q) => q.id === quizId);
     if (!target) return;
@@ -471,11 +506,17 @@ export default function CourseBuilderPage() {
       : await fetch("/api/lms/admin/quizzes", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ id: quizId, module_id: targetModuleId, order_index: nextOrder }),
+          body: JSON.stringify({
+            id: quizId,
+            module_id: targetModuleId,
+            order_index: nextOrder,
+          }),
         });
 
     if (res.ok) {
-      toast.success(isOtherCourse ? "Quiz cloned into module" : "Quiz moved to module");
+      toast.success(
+        isOtherCourse ? "Quiz cloned into module" : "Quiz moved to module",
+      );
       setQuizPanel((p) => (p ? { ...p, mode: "list" } : null));
       await loadCourse();
     }
@@ -485,11 +526,19 @@ export default function CourseBuilderPage() {
     mod: LmsModule,
     modQuizzes: LmsQuiz[],
     idx: number,
-    dir: -1 | 1
+    dir: -1 | 1,
   ) => {
     const items = [
-      ...mod.lessons.map((l) => ({ kind: "lesson" as const, id: l.id, order_index: l.order_index })),
-      ...modQuizzes.map((q) => ({ kind: "quiz" as const, id: q.id, order_index: q.order_index })),
+      ...mod.lessons.map((l) => ({
+        kind: "lesson" as const,
+        id: l.id,
+        order_index: l.order_index,
+      })),
+      ...modQuizzes.map((q) => ({
+        kind: "quiz" as const,
+        id: q.id,
+        order_index: q.order_index,
+      })),
     ].sort((a, b) => {
       if (a.order_index === b.order_index) return a.kind === "lesson" ? -1 : 1;
       return a.order_index - b.order_index;
@@ -505,14 +554,18 @@ export default function CourseBuilderPage() {
           ? fetch("/api/lms/admin/curriculum", {
               method: "PATCH",
               headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ action: "update_lesson", id: item.id, orderIndex: orderIdx }),
+              body: JSON.stringify({
+                action: "update_lesson",
+                id: item.id,
+                orderIndex: orderIdx,
+              }),
             })
           : fetch("/api/lms/admin/quizzes", {
               method: "PUT",
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({ id: item.id, order_index: orderIdx }),
-            })
-      )
+            }),
+      ),
     );
     await loadCourse();
   };
@@ -546,14 +599,17 @@ export default function CourseBuilderPage() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center text-sm text-[#6B7280]">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#FF9F1C]" /> Loading Course Builder...
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#FF9F1C]" /> Loading
+        Course Builder...
       </div>
     );
   }
 
   if (!course) {
     return (
-      <div className="lms-card p-10 text-center text-sm text-[#6B7280]">Course not found.</div>
+      <div className="lms-card p-10 text-center text-sm text-[#6B7280]">
+        Course not found.
+      </div>
     );
   }
 
@@ -568,9 +624,13 @@ export default function CourseBuilderPage() {
           >
             <ArrowLeft className="h-3.5 w-3.5" /> All Courses
           </Link>
-          <h1 className="text-[22px] font-extrabold text-[#111827]">{course.title}</h1>
+          <h1 className="text-[22px] font-extrabold text-[#111827]">
+            {course.title}
+          </h1>
           <div className="mt-1 flex flex-wrap items-center gap-2 text-xs">
-            <span className="text-[#6B7280]">{course.total_lessons} lessons</span>
+            <span className="text-[#6B7280]">
+              {course.total_lessons} lessons
+            </span>
             <span className="text-[#6B7280]">{modules.length} modules</span>
             <span className="rounded-full bg-[#EEF2FF] px-2.5 py-0.5 font-semibold text-[#4F46E5]">
               {quizzes.length} quizzes
@@ -638,7 +698,9 @@ export default function CourseBuilderPage() {
                       <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#FF9F1C]">
                         MODULE {mIdx + 1}
                       </span>
-                      <span className="text-sm font-bold text-[#111827]">{mod.title}</span>
+                      <span className="text-sm font-bold text-[#111827]">
+                        {mod.title}
+                      </span>
                     </div>
                   )}
 
@@ -694,7 +756,8 @@ export default function CourseBuilderPage() {
                         quiz: q,
                       })),
                     ].sort((a, b) => {
-                      if (a.order_index === b.order_index) return a.kind === "lesson" ? -1 : 1;
+                      if (a.order_index === b.order_index)
+                        return a.kind === "lesson" ? -1 : 1;
                       return a.order_index - b.order_index;
                     });
 
@@ -714,7 +777,9 @@ export default function CourseBuilderPage() {
                               ) : (
                                 <FileText className="h-4 w-4 text-[#059669]" />
                               )}
-                              <span className="font-semibold text-[#1A1B4B]">{lesson.title}</span>
+                              <span className="font-semibold text-[#1A1B4B]">
+                                {lesson.title}
+                              </span>
                               {lesson.is_free_preview && (
                                 <span className="rounded-full bg-[#DCFCE7] px-2 py-0.5 text-[10px] font-bold text-[#16A34A]">
                                   Free Preview
@@ -725,7 +790,14 @@ export default function CourseBuilderPage() {
                             <div className="flex items-center gap-1.5 text-[#6B7280]">
                               <button
                                 type="button"
-                                onClick={() => handleReorderModuleItem(mod, modQuizzes, idx, -1)}
+                                onClick={() =>
+                                  handleReorderModuleItem(
+                                    mod,
+                                    modQuizzes,
+                                    idx,
+                                    -1,
+                                  )
+                                }
                                 disabled={idx === 0}
                                 className="p-1 disabled:opacity-30"
                               >
@@ -733,7 +805,14 @@ export default function CourseBuilderPage() {
                               </button>
                               <button
                                 type="button"
-                                onClick={() => handleReorderModuleItem(mod, modQuizzes, idx, 1)}
+                                onClick={() =>
+                                  handleReorderModuleItem(
+                                    mod,
+                                    modQuizzes,
+                                    idx,
+                                    1,
+                                  )
+                                }
                                 disabled={idx === combinedItems.length - 1}
                                 className="p-1 disabled:opacity-30"
                               >
@@ -767,16 +846,26 @@ export default function CourseBuilderPage() {
                           <div className="flex items-center gap-2">
                             <ClipboardCheck className="h-4 w-4 text-[#4F46E5]" />
                             <div>
-                              <div className="font-semibold text-[#1A1B4B]">{q.title}</div>
+                              <div className="font-semibold text-[#1A1B4B]">
+                                {q.title}
+                              </div>
                               <div className="text-[11px] text-[#6B7280]">
-                                {(q.type || "mcq").toUpperCase()} · Pass {q.pass_score_percent}%
+                                {(q.type || "mcq").toUpperCase()} · Pass{" "}
+                                {q.pass_score_percent}%
                               </div>
                             </div>
                           </div>
                           <div className="flex items-center gap-1.5 text-[#6B7280]">
                             <button
                               type="button"
-                              onClick={() => handleReorderModuleItem(mod, modQuizzes, idx, -1)}
+                              onClick={() =>
+                                handleReorderModuleItem(
+                                  mod,
+                                  modQuizzes,
+                                  idx,
+                                  -1,
+                                )
+                              }
                               disabled={idx === 0}
                               className="p-1 disabled:opacity-30"
                             >
@@ -784,7 +873,9 @@ export default function CourseBuilderPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleReorderModuleItem(mod, modQuizzes, idx, 1)}
+                              onClick={() =>
+                                handleReorderModuleItem(mod, modQuizzes, idx, 1)
+                              }
                               disabled={idx === combinedItems.length - 1}
                               className="p-1 disabled:opacity-30"
                             >
@@ -792,7 +883,9 @@ export default function CourseBuilderPage() {
                             </button>
                             <button
                               type="button"
-                              onClick={() => handleOpenQuestionsEditor(mod.id, q)}
+                              onClick={() =>
+                                handleOpenQuestionsEditor(mod.id, q)
+                              }
                               className="rounded bg-[#1A1B4B] px-2.5 py-1 text-xs font-semibold text-white"
                             >
                               Questions
@@ -837,7 +930,9 @@ export default function CourseBuilderPage() {
                     }`}
                   >
                     <ClipboardCheck className="h-3.5 w-3.5" />
-                    {quizPanel?.moduleId === mod.id ? "Close Quiz Panel" : "Manage Quizzes"}
+                    {quizPanel?.moduleId === mod.id
+                      ? "Close Quiz Panel"
+                      : "Manage Quizzes"}
                   </button>
                 </div>
 
@@ -854,10 +949,16 @@ export default function CourseBuilderPage() {
                     editingQuizId={editingQuizId}
                     saving={saving}
                     onSaveQuizForm={handleSaveQuizForm}
-                    onEditQuizSettings={(q) => handleEditQuizSettings(mod.id, q)}
+                    onEditQuizSettings={(q) =>
+                      handleEditQuizSettings(mod.id, q)
+                    }
                     onRemoveQuizFromModule={handleRemoveQuizFromModule}
-                    onAssignQuiz={(qId) => handleAssignQuizToModule(qId, mod.id)}
-                    onOpenQuestions={(q) => handleOpenQuestionsEditor(mod.id, q)}
+                    onAssignQuiz={(qId) =>
+                      handleAssignQuizToModule(qId, mod.id)
+                    }
+                    onOpenQuestions={(q) =>
+                      handleOpenQuestionsEditor(mod.id, q)
+                    }
                     activeQuiz={activeQuizForQuestions}
                     questions={draftQuestions}
                     setQuestions={setDraftQuestions}
@@ -870,7 +971,10 @@ export default function CourseBuilderPage() {
           })}
 
           {showAddModule ? (
-            <form onSubmit={handleAddModule} className="lms-card flex gap-2 p-4">
+            <form
+              onSubmit={handleAddModule}
+              className="lms-card flex gap-2 p-4"
+            >
               <input
                 autoFocus
                 value={newModuleTitle}
@@ -878,7 +982,11 @@ export default function CourseBuilderPage() {
                 placeholder="Module title (e.g. Session 1)..."
                 className="flex-1 rounded-lg border-[1.5px] border-[#E5E7EB] px-3 py-2 text-sm"
               />
-              <button type="submit" disabled={saving} className="lms-btn-gold !py-2">
+              <button
+                type="submit"
+                disabled={saving}
+                className="lms-btn-gold !py-2"
+              >
                 Save Module
               </button>
               <button
@@ -902,44 +1010,48 @@ export default function CourseBuilderPage() {
 
         {/* Builder Guide Sidebar matching Screenshot 4 */}
         <div className="lms-card space-y-3.5 p-5 text-xs text-[#6B7280]">
-          <div className="text-sm font-bold text-[#1A1B4B]">💡 Builder Guide</div>
+          <div className="text-sm font-bold text-[#1A1B4B]">
+            💡 Builder Guide
+          </div>
           <div>
             <div className="font-bold text-[#374151]">Lessons</div>
             <p className="mt-0.5">
-              Each module can have multiple lessons: YouTube videos, Google Drive files, or text
-              notes.
+              Each module can have YouTube lecture videos and quizzes.
             </p>
           </div>
           <div>
             <div className="font-bold text-[#374151]">Quizzes Per Module</div>
             <p className="mt-0.5">
-              Click &ldquo;Manage Quizzes&rdquo; on any module to create quizzes with MCQ or
-              subjective questions.
+              Click &ldquo;Manage Quizzes&rdquo; on any module to create quizzes
+              with MCQ or subjective questions.
             </p>
           </div>
           <div>
             <div className="font-bold text-[#374151]">Quiz Library</div>
             <p className="mt-0.5">
-              Use &ldquo;Quiz Library&rdquo; in the header to manage all course quizzes across your
-              academy.
+              Use &ldquo;Quiz Library&rdquo; in the header to manage all course
+              quizzes across your academy.
             </p>
           </div>
           <div>
             <div className="font-bold text-[#374151]">Question Types</div>
             <p className="mt-0.5">
-              MCQ — Single correct answer (auto-graded). Subjective — Evaluator-graded essays/long
-              answers.
+              MCQ — Single correct answer (auto-graded). Subjective —
+              Evaluator-graded essays/long answers.
             </p>
           </div>
           <div>
             <div className="font-bold text-[#374151]">Free Preview</div>
             <p className="mt-0.5">
-              Mark lessons as &ldquo;Free Preview&rdquo; to let non-enrolled students view them.
+              Mark lessons as &ldquo;Free Preview&rdquo; to let non-enrolled
+              students view them.
             </p>
           </div>
           <div>
             <div className="font-bold text-[#374151]">Reorder</div>
-            <p className="mt-0.5">Use ↑↓ arrows to reorder modules and lessons.</p>
+            <p className="mt-0.5">
+              Use ↑↓ arrows to reorder modules and lessons.
+            </p>
           </div>
         </div>
       </div>
@@ -959,93 +1071,84 @@ export default function CourseBuilderPage() {
               <h3 className="text-lg font-extrabold text-[#1A1B4B]">
                 {editingLesson ? "Edit Lesson" : "Add New Lesson"}
               </h3>
-              <button type="button" onClick={() => setAddingLessonModuleId(null)}>
+              <button
+                type="button"
+                onClick={() => setAddingLessonModuleId(null)}
+              >
                 <X className="h-5 w-5 text-[#9CA3AF]" />
               </button>
             </div>
 
-            <div className="grid grid-cols-3 gap-2">
-              {LESSON_TYPES.map((t) => (
-                <button
-                  type="button"
-                  key={t.value}
-                  onClick={() => setLessonForm((p) => ({ ...p, type: t.value }))}
-                  className={`rounded-lg border p-2.5 text-left text-xs ${
-                    lessonForm.type === t.value
-                      ? "border-[#FF9F1C] bg-[#FFFBEB] font-bold text-[#1A1B4B]"
-                      : "border-[#E5E7EB] text-[#6B7280]"
-                  }`}
-                >
-                  {t.label}
-                </button>
-              ))}
+            <div className="flex items-center gap-2 rounded-lg border border-[#FF9F1C]/40 bg-[#FFFBEB] px-3 py-2 text-xs font-bold text-[#1A1B4B]">
+              <span>{LESSON_TYPES[0].label}</span>
             </div>
 
             <input
               required
               placeholder="Lesson title *"
               value={lessonForm.title}
-              onChange={(e) => setLessonForm((p) => ({ ...p, title: e.target.value }))}
+              onChange={(e) =>
+                setLessonForm((p) => ({ ...p, title: e.target.value }))
+              }
               className="w-full rounded-lg border-[1.5px] border-[#E5E7EB] bg-[#FAFAFA] px-3 py-2.5 text-sm"
             />
 
-            {lessonForm.type === "text" ? (
-              <textarea
-                placeholder="Lesson text / notes..."
-                value={lessonForm.content_text}
-                onChange={(e) => setLessonForm((p) => ({ ...p, content_text: e.target.value }))}
-                rows={5}
-                className="w-full rounded-lg border-[1.5px] border-[#E5E7EB] bg-[#FAFAFA] px-3 py-2.5 text-sm"
-              />
-            ) : (
-              <div className="space-y-1.5">
-                <div className="flex gap-2">
-                  <input
-                    placeholder={
-                      lessonForm.type === "youtube"
-                        ? "https://www.youtube.com/watch?v=... or Shorts URL"
-                        : "Google Drive link"
+            <div className="space-y-1.5">
+              <div className="flex gap-2">
+                <input
+                  required
+                  placeholder="https://www.youtube.com/watch?v=... or Shorts URL"
+                  value={lessonForm.content_url}
+                  onChange={(e) => handleLessonUrlChange(e.target.value)}
+                  className="w-full rounded-lg border-[1.5px] border-[#E5E7EB] bg-[#FAFAFA] px-3 py-2.5 text-sm"
+                />
+                {extractYouTubeId(lessonForm.content_url) && (
+                  <button
+                    type="button"
+                    disabled={fetchingTitle}
+                    onClick={() =>
+                      void fetchYoutubeTitle(lessonForm.content_url, true)
                     }
-                    value={lessonForm.content_url}
-                    onChange={(e) => handleLessonUrlChange(e.target.value)}
-                    className="w-full rounded-lg border-[1.5px] border-[#E5E7EB] bg-[#FAFAFA] px-3 py-2.5 text-sm"
-                  />
-                  {lessonForm.type === "youtube" && extractYouTubeId(lessonForm.content_url) && (
-                    <button
-                      type="button"
-                      disabled={fetchingTitle}
-                      onClick={() => void fetchYoutubeTitle(lessonForm.content_url, true)}
-                      title="Fetch video title from YouTube"
-                      className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#1A1B4B] hover:border-[#FF9F1C] disabled:opacity-50"
-                    >
-                      {fetchingTitle ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Sparkles className="h-3.5 w-3.5 text-[#FF9F1C]" />
-                      )}
-                      Auto-fill
-                    </button>
-                  )}
-                </div>
-                {fetchingTitle && (
-                  <p className="text-xs text-[#6B7280]">Fetching YouTube video title...</p>
+                    title="Fetch video title from YouTube"
+                    className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-[#E5E7EB] bg-[#FFFBEB] px-3 py-2 text-xs font-semibold text-[#1A1B4B] hover:border-[#FF9F1C] disabled:opacity-50"
+                  >
+                    {fetchingTitle ? (
+                      <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                    ) : (
+                      <Sparkles className="h-3.5 w-3.5 text-[#FF9F1C]" />
+                    )}
+                    Auto-fill
+                  </button>
                 )}
               </div>
-            )}
+              {fetchingTitle && (
+                <p className="text-xs text-[#6B7280]">
+                  Fetching YouTube video title...
+                </p>
+              )}
+            </div>
 
             <label className="flex items-center gap-2 text-sm text-[#374151]">
               <input
                 type="checkbox"
                 checked={lessonForm.is_free_preview}
                 onChange={(e) =>
-                  setLessonForm((p) => ({ ...p, is_free_preview: e.target.checked }))
+                  setLessonForm((p) => ({
+                    ...p,
+                    is_free_preview: e.target.checked,
+                  }))
                 }
               />
               Allow Free Preview (visible without enrollment)
             </label>
 
-            <button type="submit" disabled={saving} className="lms-btn-gold w-full justify-center">
-              <Save className="h-4 w-4" /> {editingLesson ? "Update Lesson" : "Save Lesson"}
+            <button
+              type="submit"
+              disabled={saving}
+              className="lms-btn-gold w-full justify-center"
+            >
+              <Save className="h-4 w-4" />{" "}
+              {editingLesson ? "Update Lesson" : "Save Lesson"}
             </button>
           </form>
         </div>
@@ -1066,8 +1169,12 @@ export default function CourseBuilderPage() {
                 <AlertTriangle className="h-5 w-5" />
               </div>
               <div className="space-y-1">
-                <h3 className="text-base font-extrabold text-[#1A1B4B]">{confirmModal.title}</h3>
-                <p className="text-sm leading-relaxed text-[#6B7280]">{confirmModal.message}</p>
+                <h3 className="text-base font-extrabold text-[#1A1B4B]">
+                  {confirmModal.title}
+                </h3>
+                <p className="text-sm leading-relaxed text-[#6B7280]">
+                  {confirmModal.message}
+                </p>
               </div>
             </div>
             <div className="flex justify-end gap-2.5 pt-2">
@@ -1093,7 +1200,9 @@ export default function CourseBuilderPage() {
                 }}
                 className="inline-flex items-center gap-1.5 rounded-lg bg-[#EF4444] px-4 py-2 text-xs font-bold text-white shadow-sm hover:bg-[#DC2626] disabled:opacity-50"
               >
-                {confirmBusy && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                {confirmBusy && (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                )}
                 {confirmModal.confirmLabel ?? "Confirm"}
               </button>
             </div>

@@ -12,7 +12,7 @@ export const GET = async (req: NextRequest, context: RouteContext) => {
 
     const courseRes = await query(
       "SELECT * FROM lms.courses WHERE slug = $1 OR id::text = $1 LIMIT 1",
-      [slug]
+      [slug],
     );
     const course = courseRes.rows[0];
     if (!course) {
@@ -26,31 +26,45 @@ export const GET = async (req: NextRequest, context: RouteContext) => {
     if (user) {
       const enrRes = await query(
         "SELECT 1 FROM lms.enrollments WHERE user_id = $1 AND course_id = $2 AND status = 'active' LIMIT 1",
-        [user.userId, course.id]
+        [user.userId, course.id],
       );
       isEnrolled = enrRes.rows.length > 0;
     }
 
     const canAccessAllContent = isEnrolled || isManager;
 
-    const modulesRes = await query(
-      "SELECT * FROM lms.modules WHERE course_id = $1 ORDER BY order_index ASC, created_at ASC",
-      [course.id]
-    );
-    const lessonsRes = await query(
-      "SELECT * FROM lms.lessons WHERE course_id = $1 ORDER BY order_index ASC, created_at ASC",
-      [course.id]
-    );
-    const quizzesRes = await query(
-      "SELECT * FROM lms.quizzes WHERE course_id = $1 ORDER BY order_index ASC, created_at ASC",
-      [course.id]
-    );
+    const [modulesRes, lessonsRes, quizzesRes, statsRes] = await Promise.all([
+      query(
+        "SELECT * FROM lms.modules WHERE course_id = $1 ORDER BY order_index ASC, created_at ASC",
+        [course.id],
+      ),
+      query(
+        "SELECT * FROM lms.lessons WHERE course_id = $1 ORDER BY order_index ASC, created_at ASC",
+        [course.id],
+      ),
+      query(
+        "SELECT * FROM lms.quizzes WHERE course_id = $1 ORDER BY order_index ASC, created_at ASC",
+        [course.id],
+      ),
+      query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM lms.enrollments WHERE course_id = $1 AND status = 'active') AS student_count,
+           (SELECT ROUND(AVG(rating)::numeric, 1)::float FROM lms.course_reviews WHERE course_id = $1) AS avg_rating,
+           (SELECT COUNT(*)::int FROM lms.course_reviews WHERE course_id = $1) AS review_count`,
+        [course.id],
+      ),
+    ]);
 
-    const progressMap = new Map<string, { completed: boolean; watch_seconds: number }>();
+    const courseStats = statsRes.rows[0] ?? {};
+
+    const progressMap = new Map<
+      string,
+      { completed: boolean; watch_seconds: number }
+    >();
     if (user && isEnrolled) {
       const progRes = await query(
         "SELECT lesson_id, completed, watch_seconds FROM lms.lesson_progress WHERE user_id = $1 AND course_id = $2",
-        [user.userId, course.id]
+        [user.userId, course.id],
       );
       for (const row of progRes.rows) {
         progressMap.set(String(row.lesson_id), {
@@ -88,7 +102,7 @@ export const GET = async (req: NextRequest, context: RouteContext) => {
          FROM lms.quiz_attempts qa
          JOIN lms.quizzes q ON q.id = qa.quiz_id
          WHERE qa.user_id = $1 AND q.course_id = $2 AND qa.passed = TRUE`,
-        [user.userId, course.id]
+        [user.userId, course.id],
       );
       passedQuizIds = passedRes.rows.map((r) => String(r.quiz_id));
     }
@@ -97,8 +111,16 @@ export const GET = async (req: NextRequest, context: RouteContext) => {
       course: {
         ...course,
         price: Number(course.price),
-        original_price: course.original_price !== null ? Number(course.original_price) : null,
+        original_price:
+          course.original_price !== null ? Number(course.original_price) : null,
         is_enrolled: isEnrolled,
+        student_count: Number(courseStats.student_count ?? 0),
+        avg_rating:
+          courseStats.avg_rating !== null &&
+          courseStats.avg_rating !== undefined
+            ? Number(courseStats.avg_rating)
+            : null,
+        review_count: Number(courseStats.review_count ?? 0),
       },
       modules,
       quizzes: quizzesRes.rows,
@@ -106,7 +128,10 @@ export const GET = async (req: NextRequest, context: RouteContext) => {
     });
   } catch (error) {
     console.error("GET /api/lms/courses/[slug] error:", error);
-    return NextResponse.json({ error: "Failed to load course" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to load course" },
+      { status: 500 },
+    );
   }
 };
 
@@ -161,21 +186,27 @@ export const PATCH = async (req: NextRequest, context: RouteContext) => {
         body.category ?? null,
         body.level ?? null,
         body.status ?? null,
-        body.has_certificate !== undefined ? Boolean(body.has_certificate) : null,
+        body.has_certificate !== undefined
+          ? Boolean(body.has_certificate)
+          : null,
         body.is_sequential !== undefined ? Boolean(body.is_sequential) : null,
         body.is_special !== undefined ? Boolean(body.is_special) : null,
-        body.custom_layout !== undefined ? JSON.stringify(body.custom_layout) : null,
+        body.custom_layout !== undefined
+          ? JSON.stringify(body.custom_layout)
+          : null,
         body.instructor_name ?? null,
         body.instructor_title ?? null,
         body.instructor_initials ?? null,
         body.instructor_bio ?? null,
         body.highlights !== undefined ? JSON.stringify(body.highlights) : null,
         body.faqs !== undefined ? JSON.stringify(body.faqs) : null,
-        body.show_correct_answers !== undefined ? Boolean(body.show_correct_answers) : null,
+        body.show_correct_answers !== undefined
+          ? Boolean(body.show_correct_answers)
+          : null,
         body.has_materials !== undefined ? Boolean(body.has_materials) : null,
         body.certificate_image_url ?? null,
         slug,
-      ]
+      ],
     );
 
     if (!res.rows[0]) {
@@ -184,7 +215,10 @@ export const PATCH = async (req: NextRequest, context: RouteContext) => {
     return NextResponse.json({ course: res.rows[0] });
   } catch (error) {
     console.error("PATCH /api/lms/courses/[slug] error:", error);
-    return NextResponse.json({ error: "Failed to update course" }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to update course" },
+      { status: 500 },
+    );
   }
 };
 
@@ -195,6 +229,8 @@ export const DELETE = async (req: NextRequest, context: RouteContext) => {
   }
 
   const { slug } = await context.params;
-  await query("DELETE FROM lms.courses WHERE slug = $1 OR id::text = $1", [slug]);
+  await query("DELETE FROM lms.courses WHERE slug = $1 OR id::text = $1", [
+    slug,
+  ]);
   return NextResponse.json({ deleted: true });
 };

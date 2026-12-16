@@ -108,7 +108,7 @@ const DEFAULT_PROPS = {
   },
   system_about: {
     heading: 'Radheshyam Das',
-    avatar: 'https://lh3.googleusercontent.com/d/1MN4z91XjyCUFfuOPKDCeBse8TwAfJRVg',
+    avatar: 'https://lh3.googleusercontent.com/d/1-J7UTjmtHcWbWS0yGBPdTb8K9XD2icSU=s1600',
     bio1: 'Radheshyam Das is an IIT Mumbai Topper who dedicated his life as a full-time monk, youth educator, and author. Born in a devout family near Madurai, his childhood was fascinated by Vedic chants and philosophical classics.',
     bio2: 'After top ranking at IIT Mumbai, working as a Senior Research Fellow and mechanical engineer at top companies, he took up the role of a celibate monk. He designed the DYS (Discover Your Self) and GAME (Gita for All Made Easy) course structures which are taught across leading universities.',
     background: '#FAF8F5'
@@ -148,8 +148,8 @@ const DEFAULT_PROPS = {
     ctaTextColor: '#fff',
     secondaryCta: '',
     showStats: true,
-    studentsCount: '5,000',
-    rating: '4.9',
+    studentsCount: '',
+    rating: '',
     duration: 'Self-paced',
     paddingY: 80,
     layoutMode: 'split',
@@ -157,7 +157,7 @@ const DEFAULT_PROPS = {
     rightImage: '',
     rightVideoUrl: '',
     rightImageHeight: 400,
-    rightImageFit: 'cover',
+    rightImageFit: 'contain',
   },
   text: {
     eyebrow: 'About This Course',
@@ -405,7 +405,7 @@ const DEFAULT_PROPS = {
     name: 'Radheshyam Das',
     title: 'Founding Director, VOICE & Renowned Vedic Educator',
     bio: "Radheshyam Das holds a Master's degree from IIT Bombay and is a celebrated author, speaker, and spiritual mentor. Having dedicated over three decades to studying and teaching Vedic literature, he has inspired tens of thousands of youths and professionals across the globe.",
-    avatar: '',
+    avatar: 'https://lh3.googleusercontent.com/d/1-J7UTjmtHcWbWS0yGBPdTb8K9XD2icSU=s1600',
     credentials: ['IIT Bombay Alumni', '30+ Years Teaching', 'Author & Speaker', 'VOICE Director'],
     background: '#fff',
     cardBackground: '#F8F9FE',
@@ -2421,7 +2421,36 @@ export default function PageBuilderPage() {
         ]
       };
     }
-    return { id: genId(), type, props: { ...(DEFAULT_PROPS[type] || {}) } };
+    const props = { ...(DEFAULT_PROPS[type] || {}) };
+    if (type === 'hero' && !props.rightImage && course?.thumbnail_url) {
+      props.rightImage = course.thumbnail_url;
+    }
+    return { id: genId(), type, props };
+  };
+
+  const applySpecialCourseTemplate = () => {
+    const defaultTypes = [
+      'hero',
+      'text',
+      'features',
+      'instructor',
+      'system_hero_slides',
+      'cta',
+      'enroll_card',
+      'system_books',
+      'course_reviews',
+    ];
+    const templateBlocks = defaultTypes.map((type) => createBlock(type));
+    setBlocks(templateBlocks);
+    setSelectedId(templateBlocks[0]?.id ?? null);
+    setSelectedRowId(null);
+  };
+
+  const handleToggleSpecial = (checked) => {
+    setIsSpecial(checked);
+    if (checked && blocks.length === 0) {
+      applySpecialCourseTemplate();
+    }
   };
 
   // ── Add top-level block ──────────────────────────────────────────
@@ -2767,7 +2796,7 @@ export default function PageBuilderPage() {
           <span style={{ color: isSpecial ? '#FF9F1C' : 'rgba(255,255,255,0.5)', fontSize: '12px', fontWeight: '600' }}>
             {isSpecial ? '⭐ Special Course' : 'Mark as Special'}
           </span>
-          <input type="checkbox" checked={isSpecial} onChange={e => setIsSpecial(e.target.checked)} style={{ display: 'none' }} />
+          <input type="checkbox" checked={isSpecial} onChange={e => handleToggleSpecial(e.target.checked)} style={{ display: 'none' }} />
         </label>
 
         {error && <span style={{ color: '#F87171', fontSize: '12px' }}>⚠️ {error}</span>}
@@ -2867,6 +2896,16 @@ export default function PageBuilderPage() {
                 Drag blocks from the left panel onto this canvas, or click any block in the library to add it.
               </p>
               <div style={{ display: 'flex', gap: '10px', justifyContent: 'center', flexWrap: 'wrap' }}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIsSpecial(true);
+                    applySpecialCourseTemplate();
+                  }}
+                  style={{ display: 'flex', alignItems: 'center', gap: '6px', padding: '10px 20px', background: '#1A1B4B', border: '1.5px solid #1A1B4B', borderRadius: '9999px', fontSize: '13px', fontWeight: '700', cursor: 'pointer', color: '#fff' }}
+                >
+                  ✨ Load Default Special Template
+                </button>
                 {['hero', 'features', 'enroll_card'].map(type => {
                   const bt = BLOCK_TYPES.find(b => b.type === type);
                   return (
