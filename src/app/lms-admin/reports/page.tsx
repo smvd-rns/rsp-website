@@ -115,6 +115,7 @@ export default function LmsAdminReportsPage() {
     completedCount: 0,
   });
   const [total, setTotal] = useState(0);
+  const [initialLoading, setInitialLoading] = useState(true);
   const [loading, setLoading] = useState(true);
 
   const [searchInput, setSearchInput] = useState("");
@@ -133,12 +134,14 @@ export default function LmsAdminReportsPage() {
   const [limit, setLimit] = useState(20);
 
   useEffect(() => {
+    const trimmed = searchInput.trim();
+    if (trimmed === debouncedSearch) return;
     const timer = setTimeout(() => {
       setPage(1);
-      setDebouncedSearch(searchInput.trim());
+      setDebouncedSearch(trimmed);
     }, 300);
     return () => clearTimeout(timer);
-  }, [searchInput]);
+  }, [searchInput, debouncedSearch]);
 
   const loadReports = useCallback(async () => {
     setLoading(true);
@@ -166,6 +169,7 @@ export default function LmsAdminReportsPage() {
       }
     } finally {
       setLoading(false);
+      setInitialLoading(false);
     }
   }, [
     debouncedSearch,
@@ -616,8 +620,8 @@ export default function LmsAdminReportsPage() {
           </div>
         </div>
 
-        {/* Content: Loading / Empty / Desktop Table + Mobile Cards */}
-        {loading ? (
+        {/* Content: Initial Loading / Empty / Desktop Table + Mobile Cards */}
+        {initialLoading && enrollments.length === 0 ? (
           <div className="divide-y divide-slate-100 p-4">
             {[1, 2, 3, 4, 5, 6].map((row) => (
               <div key={row} className="flex items-center justify-between py-3">
@@ -655,7 +659,11 @@ export default function LmsAdminReportsPage() {
             )}
           </div>
         ) : (
-          <>
+          <div
+            className={`transition-opacity duration-150 ${
+              loading ? "pointer-events-none opacity-60" : "opacity-100"
+            }`}
+          >
             {/* Desktop Table */}
             <div className="hidden overflow-x-auto md:block">
               <table className="w-full min-w-[760px] text-left text-sm">
@@ -834,7 +842,7 @@ export default function LmsAdminReportsPage() {
                 );
               })}
             </div>
-          </>
+          </div>
         )}
 
         {/* Pagination Footer */}
