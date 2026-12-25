@@ -87,6 +87,60 @@ export function AuthModal({ isOpen, onClose }: AuthModalProps) {
     setErrorMsg("");
     setLoading(true);
     const returnPath = window.location.pathname || "/";
+    const nativeBridge = (
+      window as unknown as {
+        AndroidNativeAuth?: { signInWithGoogle?: () => void };
+      }
+    ).AndroidNativeAuth;
+
+    if (nativeBridge?.signInWithGoogle) {
+      const onNativeAuth = async (event: Event) => {
+        window.removeEventListener("native-google-auth", onNativeAuth);
+        const detail = (
+          event as CustomEvent<{
+            idToken?: string;
+            cancelled?: boolean;
+            fallback?: boolean;
+            error?: string;
+          }>
+        ).detail;
+
+        if (detail?.cancelled) {
+          setLoading(false);
+          return;
+        }
+
+        if (detail?.idToken) {
+          try {
+            const res = await fetch("/api/auth/google-native", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ idToken: detail.idToken }),
+            });
+            const data = await res.json();
+            if (!res.ok) {
+              throw new Error(data.error || "Google sign-in failed");
+            }
+            window.dispatchEvent(new Event("auth-changed"));
+            onClose();
+            window.location.reload();
+            return;
+          } catch (err) {
+            setErrorMsg(getErrorMessage(err));
+            setLoading(false);
+            return;
+          }
+        }
+
+        // Fall back to standard in-app OAuth if native 1-tap isn't available
+        window.location.href = `/api/auth/google?action=signin&state=${encodeURIComponent(returnPath)}`;
+      };
+
+      window.addEventListener("native-google-auth", onNativeAuth, { once: true });
+      nativeBridge.signInWithGoogle();
+      return;
+    }
+
     window.location.href = `/api/auth/google?action=signin&state=${encodeURIComponent(returnPath)}`;
   };
 
