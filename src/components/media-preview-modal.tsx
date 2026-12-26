@@ -282,6 +282,7 @@ export const MediaPreviewModal = () => {
   const { material, closePreview } = useMaterialPreview();
   const isMobile = useIsMobile();
   const [iframeLoading, setIframeLoading] = useState(true);
+  const [videoError, setVideoError] = useState(false);
 
   const isOpen = !!ytId || !!material;
 
@@ -293,6 +294,11 @@ export const MediaPreviewModal = () => {
 
   const isYouTube = !!ytId || (format === "video" && isYouTubeMaterial(material));
   const isVideo = !!ytId || format === "video";
+  const driveVideoId =
+    !ytId && !isYouTube && format === "video" && material?.uri
+      ? extractGoogleDriveId(material.uri)
+      : null;
+  const useNativeVideo = Boolean(driveVideoId) && !videoError;
   const rawTitle = ytId ? videoTitle : material?.name || "";
   const title = rawTitle.replace(/\.(pptx?|pdf|docx?|mp3|xlsx?|mp4|webm|mov|mkv|avi|m4v)$/i, "");
 
@@ -323,6 +329,7 @@ export const MediaPreviewModal = () => {
   useEffect(() => {
     if (isOpen) {
       setIframeLoading(true);
+      setVideoError(false);
     }
   }, [isOpen]);
 
@@ -486,6 +493,21 @@ export const MediaPreviewModal = () => {
                 </Button>
               </div>
             </div>
+          </div>
+        ) : useNativeVideo && driveVideoId ? (
+          /* Native HTML5 Video Player for Google Drive Videos (full frame + controls on mobile & desktop) */
+          <div className="relative w-full min-w-0 bg-black flex items-center justify-center">
+            <video
+              key={driveVideoId}
+              src={`/api/audio/${driveVideoId}`}
+              controls
+              playsInline
+              preload="metadata"
+              className="block w-full max-h-[75vh] object-contain bg-black"
+              onError={() => setVideoError(true)}
+            >
+              Your browser does not support video playback.
+            </video>
           </div>
         ) : (
           /* Iframe or Embedded Video / Document View */
