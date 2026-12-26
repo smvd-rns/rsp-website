@@ -5,6 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
 import type { SearchFieldKey } from "@/hooks/use-search-settings";
 import { trackEvent } from "@/lib/analytics";
+import { normalizeTypeToExtension } from "@/lib/material-utils";
 import { getCategoryImageUrl } from "@/lib/storage";
 import { categoryPath, cn } from "@/lib/utils";
 import type {
@@ -22,6 +23,23 @@ const SEARCH_FIELD_ITEMS: { id: SearchFieldKey; label: string }[] = [
   { id: "event_name", label: "Events" },
   { id: "venue_name", label: "Venues" },
 ];
+
+const formatMaterialTypeLabel = (
+  type?: string | null,
+  name?: string,
+): string | null => {
+  const extFromType = normalizeTypeToExtension(type);
+  if (extFromType) return extFromType.replace(/^\./, "").toUpperCase();
+
+  const nameMatch = name?.match(/\.([a-zA-Z0-9]{2,5})$/);
+  if (nameMatch?.[1] && !/^\d+$/.test(nameMatch[1])) {
+    return nameMatch[1].toUpperCase();
+  }
+
+  const clean = (type || "").trim();
+  if (!clean || clean.includes("/")) return null;
+  return clean.length <= 8 ? clean.toUpperCase() : null;
+};
 
 type SearchTypeTab = "all" | "recordings" | "categories" | "materials";
 
@@ -362,7 +380,9 @@ export const SearchResults = ({
               <span className="text-[10px] px-2 py-0.2 rounded-full bg-blue-600 text-white font-bold shadow-2xs">{materials.length}</span>
             </div>
             <div className="flex flex-col gap-1.5">
-              {materials.map((mat, idx) => (
+              {materials.map((mat, idx) => {
+                const typeLabel = formatMaterialTypeLabel(mat.type, mat.name);
+                return (
                 <button
                   key={mat.id}
                   type="button"
@@ -377,10 +397,10 @@ export const SearchResults = ({
                     });
                     onSelectMaterial(mat);
                   }}
-                  className="w-full text-left flex flex-col gap-1.5 p-2.5 rounded-xl border border-blue-200/80 bg-blue-50/30 hover:bg-blue-50/80 hover:border-blue-400 focus:bg-blue-100/60 focus:outline-none transition-all cursor-pointer group shadow-2xs"
+                  className="w-full text-left flex flex-col gap-1.5 p-2.5 rounded-xl border border-blue-200/80 bg-blue-50/30 hover:bg-blue-50/80 hover:border-blue-400 focus:bg-blue-100/60 focus:outline-none transition-all cursor-pointer group shadow-2xs overflow-hidden"
                 >
-                  <div className="flex items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5 min-w-0">
+                  <div className="flex items-center justify-between gap-2 min-w-0">
+                    <div className="flex items-center gap-2.5 min-w-0 flex-1">
                       <div className="w-8 h-8 rounded-lg bg-linear-to-br from-blue-500 to-indigo-600 text-white flex items-center justify-center shrink-0 shadow-2xs group-hover:scale-105 transition-transform">
                         <FileText className="w-4 h-4 text-white" />
                       </div>
@@ -388,9 +408,9 @@ export const SearchResults = ({
                         {mat.name}
                       </span>
                     </div>
-                    {mat.type && (
+                    {typeLabel && (
                       <span className="text-[10px] px-2 py-0.5 rounded-md bg-blue-600 text-white font-mono font-bold uppercase tracking-wider shrink-0 shadow-2xs">
-                        {mat.type}
+                        {typeLabel}
                       </span>
                     )}
                   </div>
@@ -400,7 +420,8 @@ export const SearchResults = ({
                     className="pl-10"
                   />
                 </button>
-              ))}
+                );
+              })}
             </div>
           </div>
         )}
