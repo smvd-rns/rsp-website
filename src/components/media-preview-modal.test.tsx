@@ -48,4 +48,36 @@ describe.concurrent("src/components/media-preview-modal.tsx suite", () => {
       } as any),
     ).toBe("https://test.com/book.pdf");
   });
+
+  it.concurrent("detects Drive video materials and resolves Drive preview/view urls", async () => {
+    const {
+      detectMaterialFormat,
+      getMaterialIframeUrl,
+      getMaterialDirectUrl,
+      getMaterialDownloadUrl,
+    } = await import("./media-preview-modal");
+
+    const driveVideo = {
+      id: 4,
+      name: "Forgery of EVIDENCE.mp4",
+      type: "video/mp4",
+      uri: "1A2B3C4D5E6F7G8H9I0J",
+    } as any;
+
+    expect(
+      detectMaterialFormat(driveVideo.name, driveVideo.type, driveVideo.uri),
+    ).toBe("video");
+    expect(detectMaterialFormat("clip.mkv", null, "1A2B3C4D5E6F7G8H9I0J")).toBe(
+      "video",
+    );
+    expect(getMaterialIframeUrl(driveVideo)).toBe(
+      "https://drive.google.com/file/d/1A2B3C4D5E6F7G8H9I0J/preview",
+    );
+    expect(getMaterialDirectUrl(driveVideo)).toBe(
+      "https://drive.google.com/file/d/1A2B3C4D5E6F7G8H9I0J/view",
+    );
+    expect(getMaterialDownloadUrl(driveVideo)).toBe(
+      "https://drive.google.com/uc?export=download&id=1A2B3C4D5E6F7G8H9I0J",
+    );
+  });
 });

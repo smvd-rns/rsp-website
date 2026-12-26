@@ -109,6 +109,13 @@ export function getMaterialDownloadUrl(mat: Material): string {
   return getMaterialDirectUrl(mat);
 }
 
+function isYouTubeMaterial(mat: Material | null): boolean {
+  if (!mat?.uri) return false;
+  return /(?:youtu\.be\/|youtube\.com\/(?:embed\/|v\/|watch\?v=|watch\?.+&v=))([\w-]{11})/i.test(
+    mat.uri.trim(),
+  );
+}
+
 export function detectMaterialFormat(
   name = "",
   type: string | null = null,
@@ -121,8 +128,7 @@ export function detectMaterialFormat(
   if (
     lowerUri.includes("youtube.com") ||
     lowerUri.includes("youtu.be") ||
-    lowerName.endsWith(".mp4") ||
-    lowerName.endsWith(".webm") ||
+    /\.(mp4|webm|mov|mkv|avi|m4v)$/i.test(lowerName) ||
     lowerType.includes("video")
   ) {
     return "video";
@@ -192,16 +198,26 @@ export function detectMaterialFormat(
   return "other";
 }
 
-function getFormatMeta(format: MaterialFormat) {
+function getFormatMeta(format: MaterialFormat, isYouTube = false) {
   switch (format) {
     case "video":
-      return {
-        label: "Video",
-        icon: <SiYoutube className="w-4 h-4 text-red-500" />,
-        badgeClass: "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20",
-        loadingMsg: "Loading video player...",
-        tip: "Watch online or open in YouTube for playback options.",
-      };
+      return isYouTube
+        ? {
+            label: "Video",
+            icon: <SiYoutube className="w-4 h-4 text-red-500" />,
+            badgeClass:
+              "bg-red-500/10 text-red-600 dark:text-red-400 border-red-500/20",
+            loadingMsg: "Loading video player...",
+            tip: "Watch online or open in YouTube for playback options.",
+          }
+        : {
+            label: "Video",
+            icon: <Video className="w-4 h-4 text-primary" />,
+            badgeClass:
+              "bg-primary/10 text-primary border-primary/25",
+            loadingMsg: "Loading video preview...",
+            tip: "Video preview loaded from Google Drive.",
+          };
     case "presentation":
       return {
         label: "Presentation (PPT)",
@@ -275,26 +291,27 @@ export const MediaPreviewModal = () => {
       ? detectMaterialFormat(material.name, material.type, material.uri)
       : "other";
 
+  const isYouTube = !!ytId || (format === "video" && isYouTubeMaterial(material));
   const isVideo = !!ytId || format === "video";
   const rawTitle = ytId ? videoTitle : material?.name || "";
-  const title = rawTitle.replace(/\.(pptx?|pdf|docx?|mp3|xlsx?)$/i, "");
+  const title = rawTitle.replace(/\.(pptx?|pdf|docx?|mp3|xlsx?|mp4|webm|mov|mkv|avi|m4v)$/i, "");
 
-  const meta = getFormatMeta(format);
+  const meta = getFormatMeta(format, isYouTube);
 
-  const iframeSrc = isVideo
+  const iframeSrc = ytId
     ? `https://www.youtube-nocookie.com/embed/${ytId}?autoplay=1&modestbranding=1&rel=0`
     : material
       ? getMaterialIframeUrl(material)
       : "";
 
-  const directUrl = isVideo
+  const directUrl = ytId
     ? `https://www.youtube.com/watch?v=${ytId}`
     : material
       ? getMaterialDirectUrl(material)
       : "";
 
   const downloadUrl =
-    !isVideo && material ? getMaterialDownloadUrl(material) : "";
+    !ytId && !isYouTube && material ? getMaterialDownloadUrl(material) : "";
   const formattedSize = material?.size ? formatBytes(parseSize(material.size)) : null;
 
   const handleClose = () => {
@@ -375,14 +392,14 @@ export const MediaPreviewModal = () => {
                 size="sm"
                 className={cn(
                   "h-8.5 px-3.5 gap-1.5 text-xs font-semibold rounded-full shadow-xs transition-all hover:scale-[1.02] active:scale-[0.98] cursor-pointer shrink-0",
-                  isVideo
+                  isYouTube
                     ? "border-red-500/30 bg-red-500/10 text-red-600 hover:bg-red-500/20 hover:text-red-700 dark:text-red-400 dark:hover:bg-red-500/25"
                     : "border-border/80 hover:bg-muted"
                 )}
-                title={isVideo ? "Watch on YouTube" : "Open in new tab"}
+                title={isYouTube ? "Watch on YouTube" : "Open in new tab"}
                 onClick={() => window.open(directUrl, "_blank", "noopener,noreferrer")}
               >
-                {isVideo ? (
+                {isYouTube ? (
                   <>
                     <SiYoutube className="w-3.5 h-3.5 text-red-500 shrink-0" />
                     <span className="hidden sm:inline">YouTube</span>
@@ -517,8 +534,8 @@ export const MediaPreviewModal = () => {
           </div>
         )}
 
-        {/* Informative Footer for Documents & Slides */}
-        {!isVideo && format !== "audio" && (
+        {/* Informative Footer for Drive Materials, Documents & Slides */}
+        {!isYouTube && format !== "audio" && (
           <div className="px-4 py-2 bg-muted/60 border-t border-border/60 flex items-center justify-between text-xxs text-muted-foreground">
             <span className="truncate">{meta.tip}</span>
             <button
