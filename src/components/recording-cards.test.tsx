@@ -32,6 +32,7 @@ vi.mock("react", async () => {
   const actual = await vi.importActual("react");
   return {
     ...actual,
+    useState: (init: any) => [typeof init === "function" ? init() : init, vi.fn()],
     useMemo: (fn: any) => fn(),
     useEffect: (fn: any) => fn(),
     useCallback: (fn: any) => fn,
@@ -49,5 +50,18 @@ describe.concurrent("src/components/recording-cards.tsx suite", () => {
       ],
     });
     expect(tree).toBeDefined();
+  });
+
+  it.concurrent("computes target page for search jumps", async () => {
+    const { getPageForRecording } = await import("./recording-cards");
+    const list = Array.from({ length: 65 }, (_, i) => ({ id: i + 1 }));
+
+    expect(getPageForRecording(list, "1", 20)).toBe(1);
+    expect(getPageForRecording(list, "20", 20)).toBe(1);
+    expect(getPageForRecording(list, "21", 20)).toBe(2);
+    expect(getPageForRecording(list, "65", 20)).toBe(4);
+    expect(getPageForRecording(list, "65", 50)).toBe(2);
+    expect(getPageForRecording(list, "999", 20)).toBeNull();
+    expect(getPageForRecording(list, null, 20)).toBeNull();
   });
 });

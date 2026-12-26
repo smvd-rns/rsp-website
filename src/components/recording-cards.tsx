@@ -1,7 +1,10 @@
+import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { cn } from "@/lib/utils";
 import type { Category, EnrichedRecording } from "@/types";
 import { RecordingCard } from "./recording-card";
+import { Button } from "./ui/button";
 
 export interface RecordingCardsProps {
   sortedRecordings: EnrichedRecording[];
@@ -9,10 +12,23 @@ export interface RecordingCardsProps {
   category?: Category;
 }
 
-const STAGGER_START_OFFSET = 10;
-const MAX_ANIMATED_ITEMS = 30;
-const STAGGER_MULTIPLIER = 40;
-const MAX_DELAY_MS = 250;
+const PAGE_SIZE_OPTIONS = [20, 50, 100] as const;
+const DEFAULT_PAGE_SIZE = 20;
+const STAGGER_MULTIPLIER = 35;
+const MAX_DELAY_MS = 220;
+
+export const getPageForRecording = (
+  recordings: Pick<EnrichedRecording, "id">[],
+  recordingId: string | null,
+  pageSize: number,
+): number | null => {
+  if (!recordingId) return null;
+  const targetId = Number(recordingId);
+  if (!Number.isFinite(targetId)) return null;
+  const idx = recordings.findIndex((r) => r.id === targetId);
+  if (idx === -1) return null;
+  return Math.floor(idx / pageSize) + 1;
+};
 
 // Keyboard navigation for recordings
 const handleRecordingKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
@@ -41,63 +57,84 @@ export const RecordingCards = ({
   const q = searchParams.get("q");
   const m = searchParams.get("m");
 
+  const [pageSize, setPageSize] = useState<number>(DEFAULT_PAGE_SIZE);
+  const [page, setPage] = useState<number>(() => {
+    return getPageForRecording(sortedRecordings, q, DEFAULT_PAGE_SIZE) ?? 1;
+  });
+  const [isJumping, setIsJumping] = useState<boolean>(false);
+
+  const listTopRef = useRef<HTMLDivElement | null>(null);
   const scrolledForRef = useRef<string | null>(null);
 
-  const [animationStartIndex, animationEndIndex, targetRecExists] = useMemo(() => {
-    const targetRecId = Number(q);
-    const targetIndex = sortedRecordings.findIndex((r) => r.id === targetRecId);
-    const animationStartIndex =
-      targetIndex === -1 ? 0 : Math.max(0, targetIndex - STAGGER_START_OFFSET);
-    return [
-      animationStartIndex,
-      animationStartIndex + MAX_ANIMATED_ITEMS,
-      targetIndex !== -1,
-    ];
-  }, [sortedRecordings, q]);
+  const totalRecordings = sortedRecordings.length;
+  const showPagination = totalRecordings > DEFAULT_PAGE_SIZE;
+  const totalPages = Math.max(1, Math.ceil(totalRecordings / pageSize));
+  const safePage = Math.min(Math.max(1, page), totalPages);
 
+  const targetPage = useMemo(
+    () => getPageForRecording(sortedRecordings, q, pageSize),
+    [sortedRecordings, q, pageSize],
+  );
+
+  // Sync page when navigating from search (?q=<id>) or changing recordings list
   useEffect(() => {
-    if (!q || !targetRecExists) return;
+    if (q && targetPage !== null) {
+      if (scrolledForRef.current !== q) {
+        setIsJumping(true);
+        setPage(targetPage);
+      }
+      return;
+    }
+    setPage((prev) => Math.min(Math.max(1, prev), totalPages));
+  }, [q, targetPage, totalPages]);
+
+  const paginatedRecordings = useMemo(() => {
+    const start = (safePage - 1) * pageSize;
+    return sortedRecordings.slice(start, start + pageSize);
+  }, [sortedRecordings, safePage, pageSize]);
+
+  // Single instant jump (no long smooth scroll through dozens of cards)
+  useEffect(() => {
+    if (!q || targetPage === null) {
+      setIsJumping(false);
+      return;
+    }
     if (scrolledForRef.current === q) return;
-
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    let timer2: ReturnType<typeof setTimeout> | undefined;
-    let timer3: ReturnType<typeof setTimeout> | undefined;
-
-    const scrollToEl = () => {
-      const element = document.getElementById(`recording-${q}`);
-      if (!element) return false;
-      element.scrollIntoView({
-        behavior: "smooth",
-        block: "center",
-      });
-      const focusTarget =
-        element.querySelector<HTMLElement>("[data-recording-item]") || element;
-      focusTarget.focus({ preventScroll: true });
-      return true;
-    };
+    if (safePage !== targetPage) return;
 
     const animFrame = requestAnimationFrame(() => {
-      if (scrollToEl()) {
+      const element = document.getElementById(`recording-${q}`);
+      if (element) {
+        element.scrollIntoView({
+          behavior: "auto",
+          block: "center",
+        });
+        const focusTarget =
+          element.querySelector<HTMLElement>("[data-recording-item]") ||
+          element;
+        focusTarget.focus({ preventScroll: true });
         scrolledForRef.current = q;
       }
-      timer = setTimeout(() => {
-        if (scrollToEl()) scrolledForRef.current = q;
-      }, 200);
-      timer2 = setTimeout(() => {
-        if (scrollToEl()) scrolledForRef.current = q;
-      }, 500);
-      timer3 = setTimeout(() => {
-        if (scrollToEl()) scrolledForRef.current = q;
-      }, 1000);
+      setIsJumping(false);
     });
 
-    return () => {
-      cancelAnimationFrame(animFrame);
-      if (timer) clearTimeout(timer);
-      if (timer2) clearTimeout(timer2);
-      if (timer3) clearTimeout(timer3);
-    };
-  }, [q, targetRecExists]);
+    return () => cancelAnimationFrame(animFrame);
+  }, [q, targetPage, safePage, paginatedRecordings]);
+
+  const handlePageChange = (nextPage: number) => {
+    const clamped = Math.min(Math.max(1, nextPage), totalPages);
+    setPage(clamped);
+    listTopRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+  };
+
+  const handlePageSizeChange = (nextSize: number) => {
+    setPageSize(nextSize);
+    setPage(1);
+    listTopRef.current?.scrollIntoView({ behavior: "auto", block: "start" });
+  };
+
+  const startIndex = totalRecordings === 0 ? 0 : (safePage - 1) * pageSize + 1;
+  const endIndex = Math.min(safePage * pageSize, totalRecordings);
 
   const containerClassName =
     viewMode === "grid"
@@ -105,35 +142,112 @@ export const RecordingCards = ({
       : "flex flex-col gap-3";
 
   return (
-    <div className={containerClassName}>
-      {sortedRecordings.map((rec, idx) => {
-        const shouldAnimate = idx >= animationStartIndex && idx < animationEndIndex;
+    <div ref={listTopRef} className="relative flex flex-col gap-6">
+      {isJumping && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-background/70 backdrop-blur-xs"
+          aria-live="polite"
+          aria-label="Opening recording"
+        >
+          <div className="flex flex-col items-center gap-3 rounded-2xl border border-border bg-card px-6 py-5 shadow-lg">
+            <Loader2 className="h-7 w-7 animate-spin text-primary" />
+            <span className="text-sm font-medium text-foreground">
+              Opening recording...
+            </span>
+          </div>
+        </div>
+      )}
 
-        return (
+      <div className={containerClassName}>
+        {paginatedRecordings.map((rec, idx) => (
           <div
             id={`recording-${rec.id}`}
             key={rec.id}
-            className={shouldAnimate ? "opacity-0 h-full" : "h-full"}
-            style={
-              shouldAnimate
-                ? {
-                    animation:
-                      "fadeInUp 0.4s cubic-bezier(0.16, 1, 0.3, 1) forwards",
-                    animationDelay: `${Math.min(
-                      Math.sqrt(idx - animationStartIndex) * STAGGER_MULTIPLIER,
-                      MAX_DELAY_MS,
-                    )}ms`,
-                  }
-                : undefined
-            }
+            className="opacity-0 h-full"
+            style={{
+              animation:
+                "fadeInUp 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards",
+              animationDelay: `${Math.min(
+                Math.sqrt(idx) * STAGGER_MULTIPLIER,
+                MAX_DELAY_MS,
+              )}ms`,
+            }}
           >
             <RecordingCard
               {...{ rec, q, m, viewMode, category }}
               onKeyDown={handleRecordingKeyDown}
             />
           </div>
-        );
-      })}
+        ))}
+      </div>
+
+      {showPagination && (
+        <div className="flex flex-col sm:flex-row items-center justify-between gap-3 rounded-xl border border-border bg-card px-4 py-3 text-xs text-muted-foreground">
+          <div className="flex flex-wrap items-center justify-center sm:justify-start gap-2">
+            <span>
+              Showing{" "}
+              <span className="font-semibold text-foreground">
+                {startIndex}–{endIndex}
+              </span>{" "}
+              of{" "}
+              <span className="font-semibold text-foreground">
+                {totalRecordings}
+              </span>
+            </span>
+
+            <span className="hidden sm:inline text-border">•</span>
+
+            <div className="flex items-center gap-1">
+              <span className="mr-1">Per page:</span>
+              {PAGE_SIZE_OPTIONS.map((size) => (
+                <button
+                  key={size}
+                  type="button"
+                  onClick={() => handlePageSizeChange(size)}
+                  className={cn(
+                    "rounded-md border px-2 py-1 text-xs font-medium transition-colors cursor-pointer",
+                    pageSize === size
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-background text-foreground hover:bg-muted",
+                  )}
+                >
+                  {size}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5 gap-1 cursor-pointer"
+                disabled={safePage <= 1}
+                onClick={() => handlePageChange(safePage - 1)}
+              >
+                <ChevronLeft className="h-3.5 w-3.5" />
+                <span>Prev</span>
+              </Button>
+              <span className="min-w-[5.5rem] text-center font-medium text-foreground">
+                Page {safePage} / {totalPages}
+              </span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                className="h-8 px-2.5 gap-1 cursor-pointer"
+                disabled={safePage >= totalPages}
+                onClick={() => handlePageChange(safePage + 1)}
+              >
+                <span>Next</span>
+                <ChevronRight className="h-3.5 w-3.5" />
+              </Button>
+            </div>
+          )}
+        </div>
+      )}
     </div>
   );
 };

@@ -312,7 +312,8 @@ export const MediaPreviewModal = () => {
 
   const downloadUrl =
     !ytId && !isYouTube && material ? getMaterialDownloadUrl(material) : "";
-  const formattedSize = material?.size ? formatBytes(parseSize(material.size)) : null;
+  const parsedSize = material?.size ? parseSize(material.size) : 0;
+  const formattedSize = parsedSize > 0 ? formatBytes(parsedSize) : null;
 
   const handleClose = () => {
     if (ytId) setYt("", "");
@@ -358,28 +359,23 @@ export const MediaPreviewModal = () => {
 
         {/* Modern Elegant Header */}
         <DialogHeader className="flex flex-row items-center justify-between px-4 sm:px-6 py-3 sm:py-3.5 border-b border-border/70 bg-linear-to-r from-amber-500/10 via-orange-500/5 to-amber-500/10 backdrop-blur-md shrink-0">
-          {/* Format Icon, Badge, and Title */}
+          {/* Format Icon and Title */}
           <div className="flex items-center gap-3 min-w-0 pr-2">
             <div className={cn("p-2 sm:p-2.5 rounded-xl shrink-0 border shadow-xs flex items-center justify-center bg-background/80 backdrop-blur-xs", meta.badgeClass)}>
               {meta.icon}
             </div>
-            <div className="flex flex-col min-w-0">
-              <div className="flex items-center gap-2">
-                <span className={cn("text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border shadow-2xs", meta.badgeClass)}>
-                  {meta.label}
-                </span>
-                {formattedSize && (
-                  <span className="text-[11px] text-muted-foreground font-mono bg-muted/60 px-2 py-0.5 rounded-full">
-                    {formattedSize}
-                  </span>
-                )}
-              </div>
+            <div className="flex flex-col min-w-0 justify-center">
               <DialogTitle
-                className="font-heading font-bold text-sm sm:text-base text-foreground truncate mt-1 tracking-tight"
+                className="font-heading font-bold text-sm sm:text-base text-foreground truncate tracking-tight"
                 title={title}
               >
                 {title}
               </DialogTitle>
+              {formattedSize && format !== "video" && (
+                <span className="text-[11px] text-muted-foreground font-mono mt-0.5">
+                  {formattedSize}
+                </span>
+              )}
             </div>
           </div>
 
@@ -495,19 +491,28 @@ export const MediaPreviewModal = () => {
           /* Iframe or Embedded Video / Document View */
           <div
             className={cn(
-              "relative w-full flex items-center justify-center overflow-hidden",
-              isVideo ? "aspect-video bg-black" : "bg-black/95",
+              "relative w-full min-w-0 overflow-hidden",
+              isVideo ? "bg-black" : "bg-black/95",
+              isYouTube || (isVideo && !isMobile) ? "aspect-video" : "",
             )}
             style={{
-              aspectRatio: isVideo ? "16/9" : undefined,
-              height: isVideo
+              aspectRatio: isYouTube || (isVideo && !isMobile) ? "16/9" : undefined,
+              height: isYouTube
+                ? undefined
+                : isVideo
+                  ? isMobile
+                    ? "min(56vh, 360px)"
+                    : undefined
+                  : isMobile
+                    ? format === "presentation"
+                      ? "min(52vh, 400px)"
+                      : "min(70vh, 560px)"
+                    : "75vh",
+              minHeight: isYouTube
                 ? undefined
                 : isMobile
-                  ? format === "presentation"
-                    ? "min(52vh, 400px)"
-                    : "min(70vh, 560px)"
-                  : "75vh",
-              minHeight: isVideo ? undefined : isMobile ? "260px" : "400px",
+                  ? "260px"
+                  : "400px",
             }}
           >
             {iframeLoading && (
@@ -525,8 +530,10 @@ export const MediaPreviewModal = () => {
             <iframe
               src={iframeSrc}
               title={title}
-              className="absolute inset-0 w-full h-full z-10 bg-transparent"
-              style={{ border: 0, background: "transparent" }}
+              width="100%"
+              height="100%"
+              className="block w-full h-full z-10 bg-transparent"
+              style={{ border: 0, width: "100%", height: "100%", background: "transparent" }}
               onLoad={() => setIframeLoading(false)}
               allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
               allowFullScreen
