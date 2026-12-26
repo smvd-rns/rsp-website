@@ -1,7 +1,6 @@
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { cn } from "@/lib/utils";
 import type { Category, EnrichedRecording } from "@/types";
 import { RecordingCard } from "./recording-card";
 import { Button } from "./ui/button";
@@ -197,23 +196,22 @@ export const RecordingCards = ({
 
             <span className="hidden sm:inline text-border">•</span>
 
-            <div className="flex items-center gap-1">
-              <span className="mr-1">Per page:</span>
-              {PAGE_SIZE_OPTIONS.map((size) => (
-                <button
-                  key={size}
-                  type="button"
-                  onClick={() => handlePageSizeChange(size)}
-                  className={cn(
-                    "rounded-md border px-2 py-1 text-xs font-medium transition-colors cursor-pointer",
-                    pageSize === size
-                      ? "border-primary bg-primary text-primary-foreground"
-                      : "border-border bg-background text-foreground hover:bg-muted",
-                  )}
-                >
-                  {size}
-                </button>
-              ))}
+            <div className="flex items-center gap-1.5">
+              <label htmlFor="recordings-page-size" className="text-muted-foreground">
+                Per page:
+              </label>
+              <select
+                id="recordings-page-size"
+                value={pageSize}
+                onChange={(e) => handlePageSizeChange(Number(e.target.value))}
+                className="h-8 rounded-md border border-border bg-background px-2 py-1 text-xs font-medium text-foreground outline-none transition-colors hover:bg-muted focus-visible:ring-2 focus-visible:ring-primary/40 cursor-pointer"
+              >
+                {PAGE_SIZE_OPTIONS.map((size) => (
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
