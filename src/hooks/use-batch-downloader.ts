@@ -616,6 +616,81 @@ export const useBatchDownloader = (): UseBatchDownloaderReturn => {
       );
       if (tasks.length === 0) return;
 
+      // Inside the Android APK: download each file directly to Downloads (no ZIP needed)
+      const nativeDownload =
+        typeof window !== "undefined"
+          ? (
+              window as unknown as {
+                AndroidNativeDownload?: {
+                  downloadUrl?: (
+                    url: string,
+                    fileName: string,
+                    mimeType: string,
+                  ) => void;
+                };
+              }
+            ).AndroidNativeDownload
+          : undefined;
+
+      if (nativeDownload?.downloadUrl) {
+        const controller = initSession(tasks);
+        try {
+          for (let i = 0; i < tasks.length; i++) {
+            const task = tasks[i];
+            if (!task) continue;
+            const targetUrl =
+              task.url || getAssetUrl(task.material?.uri || task.cacheKey);
+            const absoluteUrl = targetUrl.startsWith("/")
+              ? `${window.location.origin}${targetUrl}`
+              : targetUrl;
+            const lowerName = task.downloadFileName.toLowerCase();
+            let mimeType = "application/octet-stream";
+            if (task.type === "audio" || lowerName.endsWith(".mp3")) {
+              mimeType = "audio/mpeg";
+            } else if (lowerName.endsWith(".pdf")) {
+              mimeType = "application/pdf";
+            } else if (lowerName.endsWith(".pptx")) {
+              mimeType =
+                "application/vnd.openxmlformats-officedocument.presentationml.presentation";
+            } else if (lowerName.endsWith(".ppt")) {
+              mimeType = "application/vnd.ms-powerpoint";
+            } else if (lowerName.endsWith(".docx")) {
+              mimeType =
+                "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
+            }
+            nativeDownload.downloadUrl(
+              absoluteUrl,
+              task.downloadFileName,
+              mimeType,
+            );
+            const completed = i + 1;
+            const percent = Math.round((completed / tasks.length) * 100);
+            setProgress({
+              completed,
+              total: tasks.length,
+              percent,
+              currentName: task.downloadFileName,
+            });
+            onProgress?.({
+              completed,
+              total: tasks.length,
+              percent,
+              currentName: task.downloadFileName,
+              stage: "downloading",
+            });
+          }
+          await finalizeSession(
+            `Started downloading ${tasks.length} file${tasks.length > 1 ? "s" : ""} to Downloads folder!`,
+          );
+        } catch (err: unknown) {
+          handleSessionError(controller, err, "Download failed");
+        } finally {
+          setIsProcessing(false);
+          abortControllerRef.current = null;
+        }
+        return;
+      }
+
       const controller = initSession(tasks);
 
       try {
